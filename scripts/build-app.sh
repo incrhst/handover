@@ -32,6 +32,10 @@ cp site/examples/ea-no-overlap.handover "$APP/Contents/Resources/web/ea-no-overl
 cp site/prompt.md "$APP/Contents/Resources/web/prompt.md"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__BUNDLE_ID__/$BUNDLE_ID/" app/macos/Info.plist > "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
+# The launch agent that keeps reminding while the app is quit (registered by the app with SMAppService)
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" app/macos/remind.plist > "$APP/Contents/Library/LaunchAgents/$BUNDLE_ID.remind.plist"
+plutil -lint "$APP/Contents/Library/LaunchAgents/$BUNDLE_ID.remind.plist" >/dev/null
 
 if [ -n "${SIGN_IDENTITY:-}" ]; then
   # The hardened runtime needs the calendars entitlement for Apple Reminders.

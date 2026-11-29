@@ -389,13 +389,123 @@ function summaryFor(h, progress, d){
   if (!count) return null;
   return {id: "summary." + d, at: zoneTime(d, morning, h.timezone), date: d, kind: "summary", key: "", title: h.title, subtitle: (count === 1 ? "1 thing" : count + " things") + " to do today", body: lines.join("\n")};
 }
+/* ---------- Nagging: reminding again until it is done ---------- */
+/* How hard to push. slots: the nudges through the working day, the first `first` hours after it starts, then every `every`
+   hours until it ends. lead: jobs with a lead time are in the nudges once this few days are left. neglect: after this many
+   days with nothing ticked, say so, once each working day. "gentle" is the morning summary and timed jobs only. */
+var NAG = {
+  gentle: {every: 0, first: 0, lead: 0, neglect: 0},
+  firm: {every: 4, first: 2, lead: 3, neglect: 3},
+  relentless: {every: 2, first: 1, lead: MAX_LEAD, neglect: 2}
+};
+var WORK_HOURS = {from: "09:00", to: "17:30", days: ["mon","tue","wed","thu","fri"]};
+function minutes(t){ var p = t.split(":"); return +p[0] * 60 + +p[1]; }
+function hhmm(m){ return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + m % 60).slice(-2); }
+/* The working hours to nag within: {from, to, days}, the defaults filling anything missing or wrong */
+function workHours(x){
+  x = x || {};
+  var from = TIME.test(x.from || "") ? x.from : WORK_HOURS.from, to = TIME.test(x.to || "") ? x.to : WORK_HOURS.to;
+  if (minutes(to) <= minutes(from)){ from = WORK_HOURS.from; to = WORK_HOURS.to; }
+  /* The days in week order, each once; none at all means the default (to stop nagging, choose Gentle) */
+  var want = Array.isArray(x.days) ? x.days : [], days = DAYS.filter(function(d){ return want.indexOf(d) > -1; });
+  return {from: from, to: to, days: days.length ? days : WORK_HOURS.days.slice()};
+}
+function nagLevel(name){ return NAG[name] ? name : "gentle"; }
+/* The times of the day's nudges for a level, inside working hours */
+function nagTimes(level, hours){
+  var n = NAG[nagLevel(level)], hrs = workHours(hours), out = [];
+  if (!n.every) return out;
+  for (var m = minutes(hrs.from) + n.first * 60; m < minutes(hrs.to); m += n.every * 60) out.push(hhmm(m));
+  return out;
+}
+function dayName(d){ return DAYS[(new Date(utc(d)).getUTCDay() + 6) % 7]; }
+function daysBetween(a, b){ return Math.round((utc(b) - utc(a)) / 86400000); }
+function dayWords(n){ return n === 1 ? "1 day" : n + " days"; }
+/* What is still open on day d as of time (HH:MM, empty for the whole day): jobs due that day (a job with a time only once
+   that time has come), jobs overdue, jobs under way with lead days or fewer left, and open work in progress due by d.
+   Each is {name, key (the job's occurrence, or empty), late (days overdue), left (days left, for work under way), at (its time)}. */
+function nagItems(h, progress, d, time, lead){
+  progress = progress || {};
+  var done = progress.recurring || {}, sc = schedule(h, progress, d), out = [];
+  function open(x){ return !done[x.r.id + "@" + x.date]; }
+  sc.due.filter(open).forEach(function(x){ if (!time || !x.r.time || x.r.time <= time) out.push({name: plainText(x.r.text), key: x.r.id + "@" + x.date, late: 0, at: x.r.time || ""}); });
+  sc.overdue.filter(open).forEach(function(x){ out.push({name: plainText(x.r.text), key: x.r.id + "@" + x.date, late: daysBetween(x.date, d)}); });
+  sc.start.filter(open).forEach(function(x){ if (x.daysLeft <= lead) out.push({name: plainText(x.r.text), key: x.r.id + "@" + x.date, late: 0, left: x.daysLeft}); });
+  (h.inProgress || []).forEach(function(x){ if (!x.closed && x.due && x.due <= d) out.push({name: plainText(x.text), key: "", late: daysBetween(x.due, d), work: true}); });
+  out.sort(function(a, b){ return b.late - a.late; });
+  /* A job overdue and due again today shows as one line */
+  var lateJobs = {}; out.forEach(function(x){ if (x.late && x.key) lateJobs[x.key.split("@")[0]] = true; });
+  out.forEach(function(x){ if (!x.late && x.key && lateJobs[x.key.split("@")[0]] && x.key.split("@")[1] === d) x.again = true; });
+  return out;
+}
+function nagLine(x){
+  if (x.late) return x.name + " (" + dayWords(x.late) + " overdue)";
+  if (x.left) return x.name + " (" + dayWords(x.left) + " left)";
+  if (x.at) return x.name + " (due " + x.at + ")";
+  return x.name;
+}
+function nagBody(items){
+  var again = {}; items.forEach(function(x){ if (x.again) again[x.key.split("@")[0]] = x; });
+  var shown = items.filter(function(x){ return !x.again; });
+  var lines = shown.slice(0, 4).map(function(x){ var a = x.key && x.late ? again[x.key.split("@")[0]] : null; return a ? x.name + " (" + dayWords(x.late) + " overdue, and due again today)" : nagLine(x); });
+  if (shown.length > 4) lines.push("and " + (shown.length - 4) + " more");
+  return lines.join("\n");
+}
+/* How many things need doing on day d: what the Dock icon's badge shows */
+function attention(h, progress, d){ return nagItems(h, progress, d, "", 3).filter(function(x){ return !x.again; }).length; }
+/* The day anything was last ticked, in the handover's zone: the first-weeks tasks or the jobs. null when nothing has been. */
+function lastTicked(h, progress){
+  var best = null;
+  [progress.tasks || {}, progress.recurring || {}].forEach(function(m){
+    Object.keys(m).forEach(function(k){ var t = Date.parse(m[k]); if (!isNaN(t)){ var d = zoneClock(t, h.timezone).date; if (!best || d > best) best = d; } });
+  });
+  return best;
+}
+function pathLeft(h, progress){
+  var tasks = progress.tasks || {}, n = 0;
+  (h.path || []).forEach(function(s){ (s.tasks || []).forEach(function(t){ if (!tasks[t.id]) n++; }); });
+  return n;
+}
+/* The nudges for day d at level: one per slot while anything is open, and one about neglect. */
+function nagsFor(h, progress, d, level, hours){
+  var n = NAG[nagLevel(level)], hrs = workHours(hours), tz = h.timezone, out = [];
+  if (hrs.days.indexOf(dayName(d)) < 0) return out;
+  var times = nagTimes(level, hrs);
+  times.forEach(function(t, i){
+    var items = nagItems(h, progress, d, t, n.lead);
+    if (!items.length) return;
+    var shown = items.filter(function(x){ return !x.again; });
+    var last = i === times.length - 1, late = shown.filter(function(x){ return x.late; }).length, one = shown.length === 1 ? shown[0] : null;
+    var subtitle = one ? (one.late ? "Overdue " + dayWords(one.late) + ": " : last ? "Still not done: " : "Still to do: ") + one.name
+      : shown.length + " things " + (last ? "still not done" : "still to do") + (late ? ", " + late + " overdue" : "");
+    out.push({id: "nag." + d + "." + t.replace(":", ""), at: zoneTime(d, t, tz), date: d, kind: "nag", key: one && one.key ? one.key : "", title: h.title, subtitle: subtitle,
+      body: one ? (one.late ? "It was due " + dayWords(one.late) + " ago." : one.left ? "Due in " + dayWords(one.left) + "." : one.at ? "It was due at " + one.at + "." : "It's due today.") : nagBody(items),
+      urgent: !!late || items.some(function(x){ return x.left === 1; })});
+  });
+  if (!n.neglect) return out;
+  var seen = lastTicked(h, progress) || progress.firstSeen, idle = seen ? daysBetween(seen, d) : 0;
+  if (idle < n.neglect) return out;
+  var waiting = nagItems(h, progress, d, "", n.lead).filter(function(x){ return !x.again; }), left = pathLeft(h, progress);
+  if (!waiting.length && !left) return out;
+  var lines = [];
+  if (waiting.length) lines.push((waiting.length === 1 ? "1 thing is" : waiting.length + " things are") + " waiting: " + firstFew(waiting.map(function(x){ return x.name; }), 2) + ".");
+  if (left) lines.push("First weeks: " + (left === 1 ? "1 task" : left + " tasks") + " left.");
+  out.push({id: "neglect." + d, at: zoneTime(d, hhmm(Math.min(minutes(hrs.from) + 4 * 60, minutes(hrs.to) - 30)), tz), date: d, kind: "neglect", key: "", title: h.title,
+    subtitle: "Nothing ticked off in " + dayWords(idle), body: lines.join("\n"), urgent: idle >= 2 * n.neglect});
+  return out;
+}
+
 /* The reminders to schedule from now until the end of the next `days` days (default 14), each {id, at, date, kind, title,
-   subtitle, body, key}: at is the instant (ms) it goes off, date the day it is for. Two kinds:
+   subtitle, body, key, urgent}: at is the instant (ms) it goes off, date the day it is for. Four kinds:
    - "summary": each morning at settings.dailyExportTime, what needs doing that day (jobs due, overdue and under way, and open
      things in progress due by then). None on a day with nothing to do.
    - "job": a job with a time, at that time on the day it is due, unless it is ticked. key is its occurrence, <id>@<date>.
-   Ticks are taken from progress as it is now, so call this again whenever they change. o: {morning, jobs, days, limit}.
-   At most limit (default 60: macOS keeps 64 per app, which leaves room for reminders put off for an hour). When there are
+   - "nag" (level firm or relentless): through the working day, what is still open (nagItems). key is set when it is one job.
+   - "neglect" (firm or relentless): once a working day when nothing has been ticked for a few days and something is waiting.
+   urgent marks the ones about overdue work (the app marks them time-sensitive).
+   Ticks are taken from progress as it is now, so call this again whenever they change, and the nudges for later days assume
+   nothing more gets done. o: {morning, jobs, nag (gentle, firm, relentless; default gentle), hours ({from, to, days}), days, limit}.
+   At most limit (default 60: macOS keeps 64 per app, which leaves room for reminders put off for later). When there are
    more, the list stops at the last day that fits whole, so no day has only some of its reminders. */
 function reminders(h, progress, now, o){
   o = o || {}; progress = progress || {};
@@ -407,6 +517,7 @@ function reminders(h, progress, now, o){
       var at = zoneTime(d, r.time, tz);
       if (at > now) out.push({id: "job." + r.id + "@" + d, at: at, date: d, kind: "job", key: r.id + "@" + d, title: plainText(r.text), subtitle: h.title, body: "Due at " + r.time + (r.detail ? ". " + plainText(String(r.detail).split("\n")[0]) : "")});
     });
+    nagsFor(h, progress, d, o.nag, o.hours).forEach(function(x){ if (x.at > now) out.push(x); });
     if (o.morning === false) continue;
     var sum = summaryFor(h, progress, d);
     if (sum && sum.at > now) out.push(sum);
@@ -416,6 +527,18 @@ function reminders(h, progress, now, o){
   if (out.length <= limit) return out;
   var cut = out[limit].date, whole = out.filter(function(x){ return x.date < cut; });
   return whole.length ? whole : out.slice(0, limit);
+}
+
+/* Everything the Mac app needs to post notifications for handover h at instant now: the reminders to schedule (at as an ISO
+   instant), the jobs ticked since yesterday (so reminders put off for later can be dropped), this morning's summary as it
+   stands now (null once nothing is left, so the one shown can be brought up to date) and the count for the Dock icon.
+   Used by the page and by the app's background run alike, so they always agree. o as for reminders. */
+function notifyPlan(h, progress, now, o){
+  o = o || {}; progress = progress || {};
+  var day = zoneClock(now, h.timezone).date, sum = o.morning !== false ? summaryFor(h, progress, day) : null;
+  return {handover: h.id, day: day, badge: attention(h, progress, day), ticked: ticksSince(progress, addDays(day, -1)),
+    today: sum ? {title: sum.title, subtitle: sum.subtitle, body: sum.body} : null,
+    items: reminders(h, progress, now, o).map(function(r){ return {id: r.id, at: new Date(r.at).toISOString().replace(/\.\d+Z$/, "Z"), kind: r.kind, key: r.key, title: r.title, subtitle: r.subtitle, body: r.body, urgent: !!r.urgent}; })};
 }
 
 /* The occurrences ticked that are due on or after since, so a reminder put off for later can be dropped once its job is done */
@@ -2567,7 +2690,7 @@ function docXlsx(doc){
   return zip(files);
 }
 
-var api = {version: "1.4", guidesFor: guidesFor, guideLabel: guideLabel, docType: DOC_TYPE, validate: validate, schedule: schedule, reminders: reminders, summaryFor: summaryFor, ticksSince: ticksSince, calendarFile: calendarFile, zoneTime: zoneTime, occursOn: occursOn, cadence: cadence, leadWords: leadWords, maxLead: MAX_LEAD, nice: nice, zoneParts: zoneParts, addDays: addDays, mergeProgress: mergeProgress, mergeHandover: mergeHandover, contentOnly: contentOnly,
+var api = {version: "1.4", guidesFor: guidesFor, guideLabel: guideLabel, docType: DOC_TYPE, validate: validate, schedule: schedule, reminders: reminders, summaryFor: summaryFor, nagItems: nagItems, nagTimes: nagTimes, workHours: workHours, attention: attention, notifyPlan: notifyPlan, nagLevels: Object.keys(NAG), ticksSince: ticksSince, calendarFile: calendarFile, zoneTime: zoneTime, occursOn: occursOn, cadence: cadence, leadWords: leadWords, maxLead: MAX_LEAD, nice: nice, zoneParts: zoneParts, addDays: addDays, mergeProgress: mergeProgress, mergeHandover: mergeHandover, contentOnly: contentOnly,
   textFields: textFields, findGaps: findGaps, gapCounts: gapCounts, overlap: overlap, phaseLabel: phaseLabel, phases: PHASES, gates: gates, askMinutes: askMinutes,
   canSee: canSee, exportProfile: exportProfile, renderSections: renderSections, withRendered: withRendered, roles: ROLES, roleName: ROLE_NAME,
   exportKinds: exportKinds, itemsDocument: itemsDocument, docMarkdown: docMarkdown, docHtml: docHtml, docPdf: docPdf, docDocx: docDocx, docXlsx: docXlsx, base64: base64, parseBlocks: parseBlocks, blocksText: blocksText, gapList: gapList, fillGap: fillGap, fillGaps: fillGaps, secretReason: secretReason, closeItem: closeItem, reopenItem: reopenItem, closeHow: CLOSE_HOW, closeLabel: CLOSE_LABEL, reports: REPORTS, principalReport: principalReport, principalReports: principalReports, reportTitle: reportTitle, usesMinor: usesMinor, areaParts: areaParts, whenNeeded: whenNeeded, roleFacts: ROLE_FACTS, addItem: addItem, addFields: ADD_FIELDS, deleteItem: deleteItem, deletable: DELETABLE, roleFields: ROLE_FIELDS, roleValues: roleValues, editRole: editRole, planFields: PLAN_FIELDS, planValues: planValues, editPlan: editPlan, listNoun: LIST_NOUN, editItem: editItem, editFields: editFields, editValues: editValues, fieldApplies: fieldApplies, transitionKit: transitionKit, readKit: readKit, todoList: todoList, todoPlan: todoPlan};
