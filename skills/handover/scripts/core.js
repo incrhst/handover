@@ -406,8 +406,9 @@ function workHours(x){
   x = x || {};
   var from = TIME.test(x.from || "") ? x.from : WORK_HOURS.from, to = TIME.test(x.to || "") ? x.to : WORK_HOURS.to;
   if (minutes(to) <= minutes(from)){ from = WORK_HOURS.from; to = WORK_HOURS.to; }
-  var days = Array.isArray(x.days) ? x.days.filter(function(d){ return DAYS.indexOf(d) > -1; }) : WORK_HOURS.days;
-  return {from: from, to: to, days: days};
+  /* The days in week order, each once; none at all means the default (to stop nagging, choose Gentle) */
+  var want = Array.isArray(x.days) ? x.days : [], days = DAYS.filter(function(d){ return want.indexOf(d) > -1; });
+  return {from: from, to: to, days: days.length ? days : WORK_HOURS.days.slice()};
 }
 function nagLevel(name){ return NAG[name] ? name : "gentle"; }
 /* The times of the day's nudges for a level, inside working hours */

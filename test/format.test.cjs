@@ -1084,6 +1084,16 @@ test("nagging: stops for what is ticked, waits for a job's time, and names a sin
   assert.equal(C.reminders(h, p, jam("2026-11-28", "06:00"), {days: 1, nag: "firm", hours: {days: ["sat"]}}).filter(x => x.kind === "nag").length, 0, "nothing due on Saturday");
 });
 
+test("nagging: weekend working days get nudges too, and the days come back in week order", () => {
+  const h = desk(), p = {firstSeen: "2026-11-20", recurring: {"post@2026-11-27": "x"}};   // the petty cash is overdue
+  const sat = o => C.reminders(h, p, jam("2026-11-28", "06:00"), Object.assign({days: 1, nag: "firm"}, o)).filter(x => x.kind === "nag").map(x => x.subtitle);
+  assert.deepEqual(sat({}), [], "Monday to Friday by default");
+  assert.deepEqual(sat({hours: {days: ["sat", "mon"]}}), ["Overdue 1 day: Count the petty cash", "Overdue 1 day: Count the petty cash"]);
+  assert.deepEqual(C.workHours({days: ["sun", "sat", "sat", "mon", "funday"]}).days, ["mon", "sat", "sun"]);
+  assert.deepEqual(C.workHours({days: []}).days, ["mon", "tue", "wed", "thu", "fri"], "no days at all: the default");
+  assert.deepEqual(C.workHours({days: ["sat"]}), {from: "09:00", to: "17:30", days: ["sat"]});
+});
+
 test("nagging: overdue work says how late it is, and a job overdue and due again shows once", () => {
   const h = desk(), p = {firstSeen: "2026-11-20", recurring: {"petty@2026-11-27": "x"}};
   const items = C.nagItems(h, p, "2026-11-30", "12:00", 3);

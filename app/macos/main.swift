@@ -496,7 +496,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let hours = payload["hours"] as? [String: Any] ?? [:]
             reminders.prefs = ["morning": payload["morning"] as? Bool ?? true, "jobs": payload["jobs"] as? Bool ?? true,
                                "nag": ["gentle", "firm", "relentless"].contains(str("nag")) ? str("nag") : "firm",
-                               "hours": ["from": hours["from"] as? String ?? "09:00", "to": hours["to"] as? String ?? "17:30"]]
+                               "hours": ["from": hours["from"] as? String ?? "09:00", "to": hours["to"] as? String ?? "17:30",
+                                         "days": (hours["days"] as? [String] ?? ["mon", "tue", "wed", "thu", "fri"]).filter { ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].contains($0) }]]
             reply(["ok": true])
         case "setBackground":
             background.wanted = payload["on"] as? Bool ?? true
@@ -631,11 +632,11 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     /// Clicks that came in before the page was ready (a click can open the app)
     var queued: [[Any]] = []
 
-    /// What to remind about and how hard to push: {morning, jobs, nag (gentle, firm, relentless), hours {from, to}}.
+    /// What to remind about and how hard to push: {morning, jobs, nag (gentle, firm, relentless), hours {from, to, days}}.
     /// Read by the page and by the background run (core.js reminders takes it as it is).
     var prefs: [String: Any] {
         get {
-            var p: [String: Any] = ["morning": true, "jobs": true, "nag": "firm", "hours": ["from": "09:00", "to": "17:30"]]
+            var p: [String: Any] = ["morning": true, "jobs": true, "nag": "firm", "hours": ["from": "09:00", "to": "17:30", "days": ["mon", "tue", "wed", "thu", "fri"]]]
             (defaults.dictionary(forKey: "reminders") ?? [:]).forEach { p[$0.key] = $0.value }
             return p
         }
