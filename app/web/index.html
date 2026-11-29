@@ -551,6 +551,7 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
             <div id="nagDays" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px">Working days: <label class="switch"><input type="checkbox" value="mon"> Mon</label> <label class="switch"><input type="checkbox" value="tue"> Tue</label> <label class="switch"><input type="checkbox" value="wed"> Wed</label> <label class="switch"><input type="checkbox" value="thu"> Thu</label> <label class="switch"><input type="checkbox" value="fri"> Fri</label> <label class="switch"><input type="checkbox" value="sat"> Sat</label> <label class="switch"><input type="checkbox" value="sun"> Sun</label></div></div>
           <div class="row native-only"><label class="switch"><input type="checkbox" id="nagBackground" checked> Keep reminding me while Handover is quit</label></div>
           <p class="native-only" style="margin:.2rem 0 .8rem">A small background task looks at your handover every 15 minutes, even after you quit Handover or restart your Mac, and brings the reminders up to date. You'll find it in System Settings › General › Login Items.</p>
+          <div class="row native-only"><button class="btn" type="button" data-cmd="testReminder">Send a test reminder</button> <span class="muted">to see how reminders look and try their buttons</span></div>
           <p class="native-only" id="remindOff" hidden style="margin:.2rem 0 .8rem">Notifications are turned off for Handover, so no reminders will show. <button class="btn" type="button" data-cmd="notificationSettings">Open System Settings</button></p>
           <div class="row native-only"><label class="switch"><input type="checkbox" id="todoSync"> Keep my jobs in Apple Reminders</label></div>
           <p class="native-only" style="margin:.2rem 0 .8rem">Each regular job shows in a Reminders list named after the handover, a week before it's due (or when its work has to start). Tick it there, on your iPhone or here: a tick in one place shows in the other. Only the handover that is open is kept up to date.</p>
@@ -1964,7 +1965,7 @@ function sheet(date){
 }
 function slugDate(){ return TODAY; }
 function command(c){
-  if (!H && ["open","sample","settings","reveal","chooseFolder","checkUpdates","notificationSettings","remindersSettings"].indexOf(c) < 0) return;
+  if (!H && ["open","sample","settings","reveal","chooseFolder","checkUpdates","notificationSettings","remindersSettings","testReminder"].indexOf(c) < 0) return;
   if (KIT && ["share","exportToday","exportProgress","calendar","print","find","ask","resetProgress"].indexOf(c) < 0) return;
   switch (c){
     case "open": return openFile();
@@ -1985,6 +1986,12 @@ function command(c){
     case "reveal": return call("reveal");
     case "checkUpdates": return call("checkUpdates");
     case "notificationSettings": return call("notificationSettings");
+    case "testReminder": return call("testReminder").then(function(r){
+      var st = r && r.status;
+      if (st === "authorized") toast("A test reminder is on its way");
+      else if (st === "denied"){ $("remindOff").hidden = false; toast("Notifications are turned off for Handover"); }
+      else toast("Allow notifications for Handover to see reminders");
+    });
     case "remindersSettings": return call("remindersSettings");
     case "chooseFolder":
       // Save any waiting ticks to the old folder first. Afterwards start again from the new folder,

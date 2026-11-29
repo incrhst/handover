@@ -507,6 +507,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             reply(r)
         case "notificationSettings":
             reminders.openSettings(); reply(["ok": true])
+        case "testReminder":
+            reminders.test { reply(["status": $0]) }
         case "setTodoSync":
             todo.setEnabled(payload["on"] as? Bool ?? false) { status in reply(["enabled": self.todo.enabled, "status": status]) }
         case "todoRead":
@@ -729,6 +731,31 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
             if settings.authorizationStatus == .notDetermined && !requests.isEmpty {
                 self.center.requestAuthorization(options: [.alert, .sound]) { ok, _ in go(ok ? .authorized : .denied) }
             } else { go(settings.authorizationStatus) }
+        }
+    }
+
+    /// A reminder in a few seconds, to show how they look and try their buttons. It has a job's buttons but no job,
+    /// so Done ticks nothing. Asks for permission the first time, like the real ones.
+    func test(done: @escaping (String) -> Void) {
+        let c = UNMutableNotificationContent()
+        c.title = "Test reminder"
+        c.subtitle = "Handover"
+        c.body = "This is how reminders look. Try Remind Me in an Hour, This Afternoon or Tomorrow."
+        c.sound = .default
+        c.categoryIdentifier = "job"
+        c.userInfo = ["handover": "", "key": "", "kind": "test"]
+        let post = { (status: UNAuthorizationStatus) in
+            if status != .denied && status != .notDetermined {
+                self.center.add(UNNotificationRequest(identifier: "test." + UUID().uuidString, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false))) { e in
+                    if let e = e { NSLog("Handover: couldn't send the test reminder: \(e)") }
+                }
+            }
+            DispatchQueue.main.async { done(Reminders.statusName(status)) }
+        }
+        center.getNotificationSettings { s in
+            if s.authorizationStatus == .notDetermined {
+                self.center.requestAuthorization(options: [.alert, .sound]) { ok, _ in post(ok ? .authorized : .denied) }
+            } else { post(s.authorizationStatus) }
         }
     }
 
