@@ -848,7 +848,14 @@ function syncReminders(){
     call("reminders", payload).then(remindStatus);
   }, 400);
 }
-function remindStatus(r){ if (r && r.status) $("remindOff").hidden = !(r.status === "denied" && (REMIND.morning || REMIND.jobs || REMIND.nag !== "gentle")); }
+/* The app replies with whether macOS lets Handover post notifications. While it doesn't, the reminders weren't scheduled, so
+   the next tick sends them again: turning notifications on in System Settings takes effect within a minute. */
+var remindAllowed = true;
+function remindStatus(r){
+  if (!r || !r.status) return;
+  remindAllowed = r.status === "authorized";
+  $("remindOff").hidden = !(r.status === "denied" && (REMIND.morning || REMIND.jobs || REMIND.nag !== "gentle"));
+}
 var NAG_SAYS = {gentle: "Gentle: the morning summary and timed jobs only", firm: "Firm: also twice a working day while anything is open, and a note when nothing has been ticked for 3 days",
   relentless: "Relentless: every two hours through the working day, work with a lead time all the way, and a note after 2 days with nothing ticked"};
 function showRemind(){
@@ -2146,6 +2153,7 @@ window.handoverTick = function(){
   if (!H) return;
   var z = zoneParts(H.timezone);
   if (z.date !== TODAY) rerenderKeepSearch();
+  if (!remindAllowed) sentReminders = null;
   syncReminders();
   if (native && z.time >= exportTime() && S.lastAutoExport !== z.date){
     S.lastAutoExport = z.date; save();
