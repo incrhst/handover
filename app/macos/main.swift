@@ -18,6 +18,7 @@
 import AppKit
 import CryptoKit
 import EventKit
+import JavaScriptCore
 import ServiceManagement
 import UniformTypeIdentifiers
 import UserNotifications
@@ -198,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let updater = Updater()
     let reminders = Reminders()
     let todo = TodoSync()
+    let background = BackgroundAgent()
     var window: NSWindow!
     var web: WKWebView!
     var ready = false
@@ -240,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         NSApp.activate(ignoringOtherApps: true)
 
         store.backupIfNeeded()
+        _ = background.apply()
         updater.host = self
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.updater.reportLastUpdate() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.updater.checkIfDue() }
@@ -372,7 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         switch action {
         case "init":
-            var r: [String: Any] = ["library": store.library(), "dataFolder": store.root.path, "loginItem": SMAppService.mainApp.status == .enabled, "version": updater.current, "autoUpdate": updater.auto, "reminders": reminders.prefs, "todoSync": todo.enabled]
+            var r: [String: Any] = ["library": store.library(), "dataFolder": store.root.path, "loginItem": SMAppService.mainApp.status == .enabled, "version": updater.current, "autoUpdate": updater.auto, "reminders": reminders.prefs, "background": background.enabled, "todoSync": todo.enabled]
             if let id = store.last, let src = store.source(id) { r["source"] = src; r["state"] = store.state(id) ?? NSNull() }
             reply(r)
         case "adopt":
@@ -483,12 +486,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let ticked = payload["ticked"] as? [String] ?? []
             let handover = str("handover"), day = str("day"), today = payload["today"] as? [String: Any]
             // Refresh what's shown only once the old schedule is cleared, so the clear-out can't take the refreshed summary with it.
+            let badge = payload["badge"] as? Int ?? 0
+            NSApp.dockTile.badgeLabel = badge > 0 ? String(badge) : nil
             reminders.schedule(handover: handover, items: items, ticked: ticked) { status in
                 reply(["status": status])
                 self.reminders.refreshShown(handover: handover, day: day, today: today, ticked: ticked)
             }
         case "setReminderPrefs":
-            reminders.prefs = ["morning": payload["morning"] as? Bool ?? true, "jobs": payload["jobs"] as? Bool ?? true]; reply(["ok": true])
+            let hours = payload["hours"] as? [String: Any] ?? [:]
+            reminders.prefs = ["morning": payload["morning"] as? Bool ?? true, "jobs": payload["jobs"] as? Bool ?? true,
+                               "nag": ["gentle", "firm", "relentless"].contains(str("nag")) ? str("nag") : "firm",
+                               "hours": ["from": hours["from"] as? String ?? "09:00", "to": hours["to"] as? String ?? "17:30"]]
+            reply(["ok": true])
+        case "setBackground":
+            background.wanted = payload["on"] as? Bool ?? true
+            let msg = background.apply()
+            var r: [String: Any] = ["enabled": background.enabled]
+            if let m = msg { r["message"] = m }
+            reply(r)
         case "notificationSettings":
             reminders.openSettings(); reply(["ok": true])
         case "setTodoSync":
@@ -616,19 +631,54 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     /// Clicks that came in before the page was ready (a click can open the app)
     var queued: [[Any]] = []
 
-    var prefs: [String: Bool] {
-        get { defaults.dictionary(forKey: "reminders") as? [String: Bool] ?? ["morning": true, "jobs": true] }
+    /// What to remind about and how hard to push: {morning, jobs, nag (gentle, firm, relentless), hours {from, to}}.
+    /// Read by the page and by the background run (core.js reminders takes it as it is).
+    var prefs: [String: Any] {
+        get {
+            var p: [String: Any] = ["morning": true, "jobs": true, "nag": "firm", "hours": ["from": "09:00", "to": "17:30"]]
+            (defaults.dictionary(forKey: "reminders") ?? [:]).forEach { p[$0.key] = $0.value }
+            return p
+        }
         set { defaults.set(newValue, forKey: "reminders") }
+    }
+    /// When the working day starts, for Remind Me Tomorrow
+    var dayStarts: DateComponents {
+        let t = ((prefs["hours"] as? [String: Any])?["from"] as? String ?? "09:00").split(separator: ":").compactMap { Int($0) }
+        return DateComponents(hour: t.count == 2 ? t[0] : 9, minute: t.count == 2 ? t[1] : 0)
     }
 
     func setUp() {
         center.delegate = self
         let done = UNNotificationAction(identifier: "done", title: "Done", options: [])
         let later = UNNotificationAction(identifier: "later", title: "Remind Me in an Hour", options: [])
+        let afternoon = UNNotificationAction(identifier: "afternoon", title: "Remind Me This Afternoon", options: [])
+        let tomorrow = UNNotificationAction(identifier: "tomorrow", title: "Remind Me Tomorrow", options: [])
         center.setNotificationCategories([
-            UNNotificationCategory(identifier: "job", actions: [done, later], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: "job", actions: [done, later, afternoon, tomorrow], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: "nag", actions: [later, afternoon, tomorrow], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: "summary", actions: [], intentIdentifiers: [], options: []),
         ])
+    }
+
+    /// When a reminder put off for later comes back: in an hour, at 15:00 today (or in three hours once that's near), or
+    /// when the working day starts tomorrow.
+    func snoozeTrigger(_ action: String) -> UNNotificationTrigger {
+        let cal = Calendar.current, now = Date()
+        switch action {
+        case "afternoon":
+            if let three = cal.date(bySettingHour: 15, minute: 0, second: 0, of: now), three.timeIntervalSince(now) > 3600 {
+                return UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: three), repeats: false)
+            }
+            return UNTimeIntervalNotificationTrigger(timeInterval: 3 * 3600, repeats: false)
+        case "tomorrow":
+            let start = dayStarts
+            if let next = cal.date(byAdding: .day, value: 1, to: now), let at = cal.date(bySettingHour: start.hour ?? 9, minute: start.minute ?? 0, second: 0, of: next) {
+                return UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: at), repeats: false)
+            }
+            return UNTimeIntervalNotificationTrigger(timeInterval: 16 * 3600, repeats: false)
+        default:
+            return UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)
+        }
     }
 
     static func statusName(_ s: UNAuthorizationStatus) -> String {
@@ -641,7 +691,8 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     /// Replace the scheduled reminders with these, and drop any put off for later whose job is now ticked.
     /// The first time there is something to schedule, macOS asks whether Handover may send notifications.
     /// Replies with "authorized", "denied" or "notDetermined".
-    func schedule(handover: String, items: [[String: Any]], ticked: [String], done: @escaping (String) -> Void) {
+    /// ask: false in the background run, which never asks for permission (the app does, the first time).
+    func schedule(handover: String, items: [[String: Any]], ticked: [String], ask: Bool = true, done: @escaping (String) -> Void) {
         if validID(handover) && !ticked.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ticked.map { snoozeID(handover, $0) }) }
         let iso = ISO8601DateFormatter()
         let now = Date()
@@ -652,10 +703,14 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
             c.subtitle = it["subtitle"] as? String ?? ""
             c.body = it["body"] as? String ?? ""
             c.sound = .default
-            let kind = it["kind"] as? String ?? "summary"
-            c.categoryIdentifier = kind == "job" ? "job" : "summary"
+            let kind = it["kind"] as? String ?? "summary", key = it["key"] as? String ?? ""
+            // A job, or a nudge about one job, can be ticked from the notification; other nudges can be put off.
+            c.categoryIdentifier = kind == "job" || (kind == "nag" && !key.isEmpty) ? "job" : kind == "nag" || kind == "neglect" ? "nag" : "summary"
             c.threadIdentifier = handover
-            c.userInfo = ["handover": handover, "key": it["key"] as? String ?? "", "kind": kind]
+            c.userInfo = ["handover": handover, "key": key, "kind": kind]
+            // Overdue work is time-sensitive. It only gets through a Focus with the time-sensitive entitlement, which needs a
+            // provisioning profile: a Developer ID build that claims it without one is killed at launch. Until then this is a hint macOS ignores.
+            if it["urgent"] as? Bool == true { c.interruptionLevel = .timeSensitive }
             let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: at)
             return UNNotificationRequest(identifier: prefix + handover + "." + id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
         }
@@ -669,6 +724,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
                     DispatchQueue.main.async { done(Reminders.statusName(status)) }
                 }
             }
+            if settings.authorizationStatus == .notDetermined && !ask { DispatchQueue.main.async { done("notDetermined") }; return }
             if settings.authorizationStatus == .notDetermined && !requests.isEmpty {
                 self.center.requestAuthorization(options: [.alert, .sound]) { ok, _ in go(ok ? .authorized : .denied) }
             } else { go(settings.authorizationStatus) }
@@ -681,7 +737,13 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         guard validID(handover) else { return }
         center.getDeliveredNotifications { shown in
             let ids = Set(shown.map { $0.request.identifier })
-            let gone = ticked.flatMap { [self.prefix + handover + ".job." + $0, self.snoozeID(handover, $0)] }.filter { ids.contains($0) }
+            // A job ticked: its own reminder, any put off for later, and nudges about just that job
+            let ticks = Set(ticked)
+            let nudges = shown.filter { n in
+                let info = n.request.content.userInfo
+                return n.request.identifier.hasPrefix(self.prefix + handover + ".nag.") && ticks.contains(info["key"] as? String ?? "")
+            }.map { $0.request.identifier }
+            let gone = ticked.flatMap { [self.prefix + handover + ".job." + $0, self.snoozeID(handover, $0)] }.filter { ids.contains($0) } + nudges
             if !gone.isEmpty { self.center.removeDeliveredNotifications(withIdentifiers: gone) }
             let sid = self.prefix + handover + ".summary." + day
             guard !day.isEmpty, let old = shown.first(where: { $0.request.identifier == sid })?.request.content else { return }
@@ -716,10 +778,10 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
             switch response.actionIdentifier {
             case "done":
                 self.send(["done", handover, key])
-            case "later":
+            case "later", "afternoon", "tomorrow":
                 let again = content.mutableCopy() as! UNMutableNotificationContent
                 let id = validID(handover) && !key.isEmpty ? self.snoozeID(handover, key) : self.snoozed + UUID().uuidString
-                let r = UNNotificationRequest(identifier: id, content: again, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))
+                let r = UNNotificationRequest(identifier: id, content: again, trigger: self.snoozeTrigger(response.actionIdentifier))
                 self.center.add(r, withCompletionHandler: nil)
             case UNNotificationDismissActionIdentifier: break
             default:
@@ -735,6 +797,80 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         host.callJS("handoverReminder", args)
     }
     func flush() { let q = queued; queued = []; q.forEach(send) }
+}
+
+// MARK: Reminding while Handover is quit
+// A launch agent (Contents/Library/LaunchAgents) that macOS runs every 15 minutes and at login, even after Handover
+// is quit. It starts this same program with --remind: no window and no Dock icon. That run reads the open handover and
+// its progress from the data folder, works out the reminders with core.js (the same code the page runs, through
+// JavaScriptCore), replaces the ones scheduled and exits. It does nothing while the app itself is running.
+
+final class BackgroundAgent {
+    static let flag = "--remind"
+    let defaults = UserDefaults.standard
+    var service: SMAppService { SMAppService.agent(plistName: (Bundle.main.bundleIdentifier ?? "com.incrementic.handover") + ".remind.plist") }
+    /// On unless the person turned it off in Settings
+    var wanted: Bool {
+        get { defaults.object(forKey: "background") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "background") }
+    }
+    var enabled: Bool { service.status == .enabled }
+    /// Register or unregister to match the setting. Returns a message for the person when something needs them.
+    @discardableResult func apply() -> String? {
+        let s = service
+        do {
+            if wanted && s.status != .enabled { try s.register() }
+            if !wanted && s.status != .notRegistered && s.status != .notFound { try s.unregister() }
+        } catch {
+            NSLog("Handover: background reminders: \(error)")
+            if wanted { return "Couldn't set up reminders while Handover is quit: \(error.localizedDescription)" }
+        }
+        if wanted && s.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems(); return "Allow Handover in System Settings › General › Login Items to keep reminding you while it's quit." }
+        return nil
+    }
+}
+
+final class BackgroundRun {
+    let store = Store()
+    let reminders = Reminders()
+
+    func finish(_ why: String) { NSLog("Handover background: \(why)"); exit(0) }
+
+    func start() {
+        // Never hang about: launchd runs us again in 15 minutes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 50) { self.finish("gave up waiting") }
+        let me = ProcessInfo.processInfo.processIdentifier
+        if let id = Bundle.main.bundleIdentifier, NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0.processIdentifier != me && $0.activationPolicy == .regular }) {
+            finish("the app is running, it keeps the reminders up to date")
+        }
+        guard let id = store.last, let source = store.source(id) else { finish("no handover open"); return }
+        guard let plan = Self.plan(source: source, state: store.state(id), prefs: reminders.prefs) else { finish("couldn't work out the reminders"); return }
+        let items = plan["items"] as? [[String: Any]] ?? [], ticked = plan["ticked"] as? [String] ?? []
+        reminders.schedule(handover: id, items: items, ticked: ticked, ask: false) { status in
+            self.reminders.refreshShown(handover: id, day: plan["day"] as? String ?? "", today: plan["today"] as? [String: Any], ticked: ticked)
+            // refreshShown works in the background: give it a moment before leaving.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.finish("\(items.count) reminders, notifications \(status)") }
+        }
+    }
+
+    /// core.js notifyPlan, run in JavaScriptCore on the saved handover and progress.
+    static func plan(source: String, state: Any?, prefs: [String: Any], now: Date = Date()) -> [String: Any]? {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("web/core.js"), let core = try? String(contentsOf: url, encoding: .utf8),
+              let ctx = JSContext() else { return nil }
+        ctx.exceptionHandler = { _, e in NSLog("Handover background: core.js: \(e?.toString() ?? "?")") }
+        ctx.evaluateScript(core)
+        let run = """
+        (function(src, st, prefs, now){
+          var C = HandoverCore, h = JSON.parse(String(src).replace(/^\\uFEFF/, ""));
+          if (C.validate(h).errors.length) return null;
+          return JSON.stringify(C.notifyPlan(C.contentOnly(h), st || {}, now, prefs));
+        })
+        """
+        let st: Any = state ?? NSNull()
+        guard let fn = ctx.evaluateScript(run), let out = fn.call(withArguments: [source, st, prefs, now.timeIntervalSince1970 * 1000]),
+              out.isString, let text = out.toString(), let obj = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return nil }
+        return obj
+    }
 }
 
 // MARK: Apple Reminders
@@ -1199,6 +1335,10 @@ final class Updater {
     }
 }
 
+if CommandLine.arguments.contains(BackgroundAgent.flag) {
+    BackgroundRun().start()
+    dispatchMain()
+}
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

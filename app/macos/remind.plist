@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Reminders while Handover is quit (main.swift BackgroundAgent). The app registers it with SMAppService; macOS then
+     runs Handover with no window every 15 minutes and at login, and it brings the scheduled reminders up to date. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>__BUNDLE_ID__.remind</string>
+	<key>BundleProgram</key><string>Contents/MacOS/Handover</string>
+	<key>ProgramArguments</key><array><string>Handover</string><string>--remind</string></array>
+	<key>AssociatedBundleIdentifiers</key><array><string>__BUNDLE_ID__</string></array>
+	<key>RunAtLoad</key><true/>
+	<key>StartInterval</key><integer>900</integer>
+	<key>LimitLoadToSessionType</key><string>Aqua</string>
+	<key>ProcessType</key><string>Background</string>
+</dict>
+</plist>

@@ -1035,6 +1035,112 @@ test("reminders: a summary already shown can be brought up to date as jobs are t
   assert.equal(C.summaryFor(h, p, "2026-11-27"), null, "nothing left: no summary");
 });
 
+test("nagging: gentle adds nothing, firm nudges twice a working day, relentless every two hours", () => {
+  const p = {firstSeen: "2026-11-25", recurring: {"post@2026-11-27": "2026-11-27T14:00:00Z"}};
+  const now = jam("2026-11-30", "06:00");   // Monday
+  const kinds = o => C.reminders(desk(), p, now, Object.assign({days: 1}, o)).map(x => x.id);
+  assert.deepEqual(kinds({}), kinds({nag: "gentle"}));
+  assert.deepEqual(kinds({nag: "nonsense"}), kinds({nag: "gentle"}));
+  assert.deepEqual(C.nagTimes("firm"), ["11:00", "15:00"]);
+  assert.deepEqual(C.nagTimes("relentless"), ["10:00", "12:00", "14:00", "16:00"]);
+  assert.deepEqual(C.nagTimes("relentless", {from: "08:00", to: "12:00"}), ["09:00", "11:00"]);
+  assert.deepEqual(C.nagTimes("gentle"), []);
+  // working hours that make no sense fall back to the defaults
+  assert.deepEqual(C.workHours({from: "18:00", to: "09:00"}), {from: "09:00", to: "17:30", days: ["mon", "tue", "wed", "thu", "fri"]});
+  const r = C.reminders(desk(), p, now, {days: 1, nag: "firm"});
+  assert.deepEqual(r.map(x => [x.id, new Date(x.at).toISOString()]), [
+    ["summary.2026-11-30", "2026-11-30T12:30:00.000Z"],
+    ["job.post@2026-11-30", "2026-11-30T14:00:00.000Z"],
+    ["nag.2026-11-30.1100", "2026-11-30T16:00:00.000Z"],
+    ["neglect.2026-11-30", "2026-11-30T18:00:00.000Z"],
+    ["nag.2026-11-30.1500", "2026-11-30T20:00:00.000Z"]]);
+  const [, , first, , last] = r;
+  assert.equal(first.kind, "nag");
+  assert.equal(first.subtitle, "2 things still to do, 1 overdue");
+  assert.equal(first.body, "Count the petty cash (3 days overdue)\nOpen the post (due 09:00)");
+  assert.equal(first.urgent, true);
+  assert.equal(first.key, "", "more than one thing: no single job to tick");
+  assert.equal(last.subtitle, "2 things still not done, 1 overdue");
+  assert.equal(C.reminders(desk(), p, now, {days: 1, nag: "relentless"}).filter(x => x.kind === "nag").length, 4);
+});
+
+test("nagging: stops for what is ticked, waits for a job's time, and names a single job so Done can tick it", () => {
+  const h = desk(), now = jam("2026-11-30", "06:00");
+  const p = {firstSeen: "2026-11-25", recurring: {"post@2026-11-27": "x", "petty@2026-11-27": "x"}};
+  const nags = (pp, o) => C.reminders(h, pp, now, Object.assign({days: 1, nag: "firm"}, o)).filter(x => x.kind === "nag");
+  // only today's post is open: it is named, with its key
+  let n = nags(p);
+  assert.deepEqual(n.map(x => [x.subtitle, x.body, x.key, x.urgent]), [
+    ["Still to do: Open the post", "It was due at 09:00.", "post@2026-11-30", false],
+    ["Still not done: Open the post", "It was due at 09:00.", "post@2026-11-30", false]]);
+  // ticked: no nudges at all
+  assert.deepEqual(nags(Object.assign({}, p, {recurring: Object.assign({"post@2026-11-30": "x"}, p.recurring)})), []);
+  // a job with a time is left out of nudges before its time
+  assert.deepEqual(C.nagItems(h, p, "2026-11-30", "08:00", 3), []);
+  assert.equal(C.nagItems(h, p, "2026-11-30", "09:00", 3).length, 1);
+  // no nudges on a day outside working hours, and none before now
+  assert.deepEqual(C.reminders(h, p, jam("2026-11-28", "06:00"), {days: 1, nag: "firm"}).filter(x => x.kind === "nag"), []);
+  assert.deepEqual(C.reminders(h, p, jam("2026-11-30", "12:00"), {days: 1, nag: "firm"}).filter(x => x.kind === "nag").map(x => x.id), ["nag.2026-11-30.1500"]);
+  assert.equal(C.reminders(h, p, jam("2026-11-28", "06:00"), {days: 1, nag: "firm", hours: {days: ["sat"]}}).filter(x => x.kind === "nag").length, 0, "nothing due on Saturday");
+});
+
+test("nagging: overdue work says how late it is, and a job overdue and due again shows once", () => {
+  const h = desk(), p = {firstSeen: "2026-11-20", recurring: {"petty@2026-11-27": "x"}};
+  const items = C.nagItems(h, p, "2026-11-30", "12:00", 3);
+  assert.deepEqual(items.map(x => [x.key, x.late, !!x.again]), [["post@2026-11-27", 3, false], ["post@2026-11-30", 0, true]]);
+  const nag = C.reminders(h, p, jam("2026-11-30", "06:00"), {days: 1, nag: "firm"}).find(x => x.kind === "nag");
+  assert.deepEqual([nag.subtitle, nag.body, nag.key, nag.urgent], ["Overdue 3 days: Open the post", "It was due 3 days ago.", "post@2026-11-27", true]);
+  // work in progress past its date
+  const w = C.nagItems(h, {firstSeen: "2026-11-20", recurring: {"post@2026-12-02": "x", "post@2026-12-01": "x", "petty@2026-11-27": "x"}}, "2026-12-02", "12:00", 3).find(x => x.work);
+  assert.deepEqual([w.name, w.late], ["Get the boiler serviced", 1]);
+});
+
+test("nagging: work with a lead time joins the nudges when few days are left (firm), or all the way (relentless)", () => {
+  const h = desk(), p = {firstSeen: "2026-11-20", recurring: {"post@2026-11-27": "x", "petty@2026-11-27": "x", "post@2026-11-30": "x"}};
+  const left = d => C.nagItems(h, p, d, "12:00", 3).filter(x => x.left).map(x => x.left);
+  assert.deepEqual(left("2026-11-30"), []);   // 10 days left
+  assert.deepEqual(left("2026-12-07"), [3]);
+  assert.deepEqual(C.nagItems(h, p, "2026-11-30", "12:00", 366).filter(x => x.left).map(x => x.left), [10]);
+  const van = Object.assign(desk(), {recurring: desk().recurring.filter(r => r.id === "van-insurance"), inProgress: []});
+  const nag = C.reminders(van, {}, jam("2026-12-09", "06:00"), {days: 1, nag: "firm"}).find(x => x.kind === "nag");
+  assert.deepEqual([nag.subtitle, nag.body, nag.key, nag.urgent], ["Still to do: Renew the van's insurance", "Due in 1 day.", "van-insurance@2026-12-10", true]);
+});
+
+test("nagging: after days with nothing ticked, a daily note about what is waiting, first weeks included", () => {
+  const h = Object.assign(desk(), {path: [{id: "s1", title: "Week one", tasks: [{id: "t1", text: "Meet the team"}, {id: "t2", text: "Read the rules"}]}]});
+  const p = {firstSeen: "2026-11-20", tasks: {t1: "2026-11-24T15:00:00Z"}, recurring: {"post@2026-11-23": "2026-11-23T15:00:00Z"}};
+  const neglect = (now, o) => C.reminders(h, p, now, Object.assign({days: 1, nag: "firm"}, o)).filter(x => x.kind === "neglect");
+  // last tick on the 24th: Thursday the 26th is two days, Friday three
+  assert.deepEqual(neglect(jam("2026-11-26", "06:00")), []);
+  const [n] = neglect(jam("2026-11-27", "06:00"));
+  assert.equal(new Date(n.at).toISOString(), "2026-11-27T18:00:00.000Z");   // 13:00
+  assert.equal(n.subtitle, "Nothing ticked off in 3 days");
+  assert.match(n.body, /things are waiting: .*\.\nFirst weeks: 1 task left\./);
+  assert.equal(n.urgent, false);
+  assert.equal(neglect(jam("2026-11-30", "06:00"))[0].urgent, true, "six days: urgent");
+  assert.equal(neglect(jam("2026-11-26", "06:00"), {nag: "relentless"}).length, 1, "relentless says so after two days");
+  assert.deepEqual(neglect(jam("2026-11-27", "06:00"), {nag: "gentle"}), []);
+  // nothing waiting at all: no note
+  const done = Object.assign({}, h, {recurring: [], inProgress: [], path: []});
+  assert.deepEqual(C.reminders(done, p, jam("2026-11-27", "06:00"), {days: 1, nag: "firm"}), []);
+});
+
+test("nagging: the badge counts what needs doing today, each job once", () => {
+  const h = desk(), p = {firstSeen: "2026-11-20", recurring: {}};
+  assert.equal(C.attention(h, p, "2026-11-30"), 2);   // petty overdue; post overdue and due again (once)
+  p.recurring["petty@2026-11-27"] = "x"; p.recurring["post@2026-11-27"] = "x"; p.recurring["post@2026-11-30"] = "x";
+  assert.equal(C.attention(h, p, "2026-11-30"), 0);
+  // the rates, the petty cash and the post overdue, the insurance 2 days from due, the boiler past its date
+  assert.equal(C.attention(h, p, "2026-12-08"), 5);
+});
+
+test("nagging: two weeks of firm nudges stay under the limit, in whole days", () => {
+  const r = C.reminders(desk(), {firstSeen: "2026-11-20"}, jam("2026-11-30", "06:00"), {nag: "relentless"});
+  assert.ok(r.length <= 60);
+  const last = r[r.length - 1].date;
+  assert.ok(C.reminders(desk(), {firstSeen: "2026-11-20"}, jam("2026-11-30", "06:00"), {nag: "relentless", limit: 999}).filter(x => x.date === last).length === r.filter(x => x.date === last).length);
+});
+
 /* ================= 1.4: guides on tasks and jobs ================= */
 const v14 = json("site/schema/v1.4.json");
 const task = (h, id) => h.path.flatMap(s => s.tasks).find(t => t.id === id);
