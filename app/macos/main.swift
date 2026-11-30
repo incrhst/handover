@@ -210,6 +210,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var offered: Set<String> = []
     var polls = 0
     var titleObs: NSKeyValueObservation?
+    /// The file the page saved last: the only one it can then offer to the share menu.
+    var lastSaved: URL?
 
     var webDir: URL { Bundle.main.resourceURL!.appendingPathComponent("web", isDirectory: true) }
 
@@ -417,9 +419,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 guard r == .OK, let u = p.url else { reply(nil); return }
                 let b64 = self.str(payload, "base64")
                 let data = b64.isEmpty ? Data(self.str(payload, "content").utf8) : (Data(base64Encoded: b64) ?? Data())
-                do { try data.write(to: u, options: .atomic); reply(["path": u.path]) }
+                do { try data.write(to: u, options: .atomic); self.lastSaved = u; reply(["path": u.path]) }
                 catch { self.alert("Couldn't save: \(error.localizedDescription)"); reply(nil) }
             }
+        case "shareSaved":
+            // The share menu (Mail, Messages, AirDrop) for the file just saved, with the note on how to open it.
+            guard let u = lastSaved, FileManager.default.fileExists(atPath: u.path) else { reply(nil); return }
+            func num(_ k: String) -> CGFloat { CGFloat((payload[k] as? NSNumber)?.doubleValue ?? 0) }
+            var r = NSRect(x: num("x"), y: num("y"), width: max(num("w"), 1), height: max(num("h"), 1))
+            if !web.isFlipped { r.origin.y = web.bounds.height - r.maxY }
+            let text = str("text")
+            NSSharingServicePicker(items: text.isEmpty ? [u] : [text, u]).show(relativeTo: r, of: web, preferredEdge: .minY)
+            reply(["ok": true])
         case "exportSheet":
             var name = (str("filename") as NSString).lastPathComponent
             // In a shared folder each person's morning sheet gets their own name.

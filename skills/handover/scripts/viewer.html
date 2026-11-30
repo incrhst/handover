@@ -93,6 +93,7 @@ html.bar-stacked .topnav::-webkit-scrollbar{display:none}
 .share-list button:hover,.share-list button:focus-visible{background:var(--surface-2);border-color:var(--accent)}
 .share-list small{display:block;margin-top:2px;color:var(--ink-3);font-size:12.5px;font-weight:400;line-height:1.35}
 .dlg footer .grow{flex:1}
+.sent-note{margin:4px 0 8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:15px;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 @media (max-width:560px){.share-list{grid-template-columns:1fr}}
 dialog.dlg{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:0;width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-shadow:0 20px 60px rgba(0,0,0,.25)}
 dialog.dlg::backdrop{background:rgba(0,0,0,.35)}
@@ -685,6 +686,11 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
     </div>
   </div>
   <footer><button class="btn" type="button" data-cmd="open">Open another handover…</button><button class="btn" type="button" data-cmd="close">Close this handover</button><span class="grow"></span><button class="btn primary" type="submit">Done</button></footer>
+</form></dialog>
+<dialog class="dlg" id="sentDlg" aria-labelledby="sentDlgTitle"><form method="dialog">
+  <header><h2 id="sentDlgTitle">Saved</h2><p>When you send it, add this note so they know how to open it.</p></header>
+  <div class="dlg-body"><p class="sent-note" id="sentNote"></p></div>
+  <footer><button class="btn" type="button" id="sentCopy">Copy note</button><button class="btn" type="button" id="sentShare" hidden>Share…</button><span class="grow"></span><button class="btn primary" type="submit">Done</button></footer>
 </form></dialog>
 <dialog class="dlg" id="kitDlg" aria-labelledby="kitDlgTitle">
   <form method="dialog" id="kitForm">
@@ -1976,8 +1982,8 @@ function command(c){
     case "calendar": return exportCalendar();
     case "report": return openReport();
     case "exportToday": return call("exportSheet", {id: H.id, date: TODAY, filename: H.id + "-" + TODAY + ".md", content: sheet(TODAY), auto: false}).then(function(r){ if (r && r.path) toast("Saved " + r.path.split("/").pop()); });
-    case "shareFile": var share = has11() ? C.exportProfile(H, "newcomer") : H; return call("saveAs", {filename: H.id + ".handover", content: JSON.stringify(share, null, 2) + "\n", mime: "application/json", title: "Share handover file"}).then(function(r){ if (r && r.path) toast("Saved " + r.path.split("/").pop()); });
-    case "exportRecord": return call("saveAs", {filename: H.id + "-record.handover", content: JSON.stringify(H, null, 2) + "\n", mime: "application/json", title: "Export the full record"}).then(function(r){ if (r && r.path) toast("Saved " + r.path.split("/").pop()); });
+    case "shareFile": var share = has11() ? C.exportProfile(H, "newcomer") : H; return sendFile(H.id + ".handover", JSON.stringify(share, null, 2) + "\n", "Share handover file");
+    case "exportRecord": return sendFile(H.id + "-record.handover", JSON.stringify(H, null, 2) + "\n", "Export the full record");
     case "exportProgress": var o = JSON.parse(JSON.stringify(H)); o.progress = progressOut(); return call("saveAs", {filename: H.id + "-with-progress.handover", content: JSON.stringify(o, null, 2) + "\n", mime: "application/json", title: "Export with my progress"}).then(function(r){ if (r && r.path) toast("Saved " + r.path.split("/").pop()); });
     case "print": clearSearch(); document.querySelectorAll("details.ref").forEach(function(d){ d.open = true; }); return call("print");
     case "settings": return openSettings();
@@ -2096,6 +2102,28 @@ function exportCalendar(id){
   return call("saveAs", {filename: name, content: out.text, mime: "text/calendar", title: id ? "Add the job to a calendar" : "Add jobs to a calendar"})
     .then(function(r){ if ((r && r.path) || !native) toast("Saved " + (r && r.path ? r.path.split("/").pop() : name) + ". Open it to add " + (out.count === 1 ? "the job" : "the " + out.count + " jobs") + " to your calendar"); });
 }
+/* A handover file for someone else: save it, then offer the note that says how to open it, to copy or to
+   send with the file (the Mac share menu, or the browser's where it can share files) */
+var SENT = null;
+function sendFile(name, content, title){
+  return call("saveAs", {filename: name, content: content, mime: "application/json", title: title}).then(function(r){
+    if (native && !(r && r.path)) return;
+    var file = null; try { file = new File([content], name, {type: "application/json"}); } catch(e){}
+    SENT = {file: file};
+    closeShare();
+    $("sentDlgTitle").textContent = "Saved " + (r && r.path ? r.path.split("/").pop() : name);
+    $("sentNote").textContent = C.shareNote;
+    $("sentShare").hidden = !(native || (file && navigator.canShare && navigator.canShare({files: [file]})));
+    $("sentDlg").showModal();
+  });
+}
+$("sentCopy").addEventListener("click", function(){ call("copy", {text: C.shareNote}).then(function(){ toast("Note copied"); }); });
+$("sentShare").addEventListener("click", function(){
+  if (native){ var b = this.getBoundingClientRect(); call("shareSaved", {text: C.shareNote, x: b.left, y: b.top, w: b.width, h: b.height}); return; }
+  if (SENT && SENT.file) navigator.share({files: [SENT.file], text: C.shareNote}).catch(function(){});
+});
+$("sentDlg").addEventListener("click", function(e){ if (e.target === this) this.close(); });
+
 /* Transition kit: the whole handover as one HTML file that opens in any browser (core.js makes it) */
 function openKit(){
   closeShare();
