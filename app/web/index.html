@@ -489,7 +489,7 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
   table.stack td:not(:first-child)::before{content:attr(data-label) ": ";font-size:12px;font-weight:700;color:var(--ink-3)}
 }
 @media print{
-  .topbar,.side,.side-scrim,.no-print,.toast,.qchips,.qinfo,.questions,.stage-nav,#stepper,.banner,.tiles,.gfilter,#guidesWrap,#settingsView{display:none!important}
+  .topbar,.side,.side-scrim,.no-print,.toast,.qchips,.qinfo,.questions,.stage-nav,#stepper,.banner,.tiles,.gfilter,.addrow,#shelf,#settingsView{display:none!important}
   .shell{display:block}
   .view[hidden]{display:block!important}
   .view{padding:0 0 18px}
@@ -499,6 +499,21 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
   body{background:#fff;color:#000}
   .hero{background:#fff;color:#000;padding:0 0 12px}
   .hero .lede,.eyebrow,.hero .meta{color:#333}
+  .hero .chip{background:#eee;color:#000}
+  #records .card{padding-right:16px}
+  #guidesWrap .gitem[hidden]{display:flex!important}
+  .card,.duty,.checklist li,.gitem,.qa,.tile,.rec-list > *{break-inside:avoid}
+  h2,h3,h4,.subhead,.panel-head,.recgrp > p.sub{break-after:avoid}
+  /* WebKit ignores break-after: each heading reserves room below itself, so it moves on with what follows */
+  h2,h3,.subhead{break-inside:avoid;page-break-inside:avoid}
+  h2,h3,h4,.subhead{page-break-after:avoid}
+  .panel-head{display:block}
+  .card,.duty,.checklist li,.gitem,.qa{page-break-inside:avoid}
+  h2::after,h3::after{content:"";display:block;height:110px;margin-bottom:-110px}
+  .subhead{flex-wrap:wrap}
+  .subhead::after{content:"";flex-basis:100%;height:90px;margin-bottom:-90px}
+  .glist{border:0;border-radius:0;overflow:visible}
+  .gitem{padding-left:0;padding-right:0}
   .lift{margin-top:0}
   .panel{box-shadow:none;border:0;padding:0}
   .stage[hidden]{display:block!important}
