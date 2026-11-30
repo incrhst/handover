@@ -1,13 +1,20 @@
-# The handover format, version 1.4
+# The handover format, version 1.5
 
 A handover file describes how to take over a role. It's built for people: the Handover app turns it into a guided first month, a daily dashboard and a reference you can search. It's also built for tools: the format is plain JSON with a published schema, so anything can read it, write it or add to it.
 
 - **File extension:** `.handover`
 - **Encoding:** UTF-8 JSON
-- **Schema:** [`https://incrhst.github.io/handover/schema/v1.json`](../site/schema/v1.json) (JSON Schema 2020-12, always the newest 1.x; frozen copies: [`v1.0.json`](../site/schema/v1.0.json), [`v1.1.json`](../site/schema/v1.1.json), [`v1.2.json`](../site/schema/v1.2.json), [`v1.3.json`](../site/schema/v1.3.json), [`v1.4.json`](../site/schema/v1.4.json))
+- **Schema:** [`https://incrhst.github.io/handover/schema/v1.json`](../site/schema/v1.json) (JSON Schema 2020-12, always the newest 1.x; frozen copies: [`v1.0.json`](../site/schema/v1.0.json), [`v1.1.json`](../site/schema/v1.1.json), [`v1.2.json`](../site/schema/v1.2.json), [`v1.3.json`](../site/schema/v1.3.json), [`v1.4.json`](../site/schema/v1.4.json), [`v1.5.json`](../site/schema/v1.5.json))
 - **Examples:** [`ea-no-overlap.handover`](../site/examples/ea-no-overlap.handover) (1.2, an executive assistant handover with no overlap: the reference case, and the one for sections 9 to 17) and [`sample.handover`](../site/examples/sample.handover) (1.0, a simpler operations lead handover)
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
+
+## What's new in 1.5
+
+Version 1.5 gives a handover file a place for add-ons: small tools that keep their own data next to the handover, so the data travels with it. When the file is moved to another Mac, shared through a folder or handed to the next person, the add-on's data goes too. The first add-on is a staff roster. Everything is optional, and every 1.0 to 1.4 file stays valid with the same meaning.
+
+- **Add-ons** (section 20): `addons`, an object with one entry per add-on, keyed by the add-on's name.
+- **The staff roster** (section 20): `addons.roster`, with the roles, the staff and each role's relief options in order, public holidays, guest stays and the changes to the usual pattern.
 
 ## What's new in 1.4
 
@@ -85,6 +92,7 @@ A tool that finds a secret in a file it is writing MUST leave it out and SHOULD 
 | `rendered` | no | id[] | 1.1. Sections written for 1.0 readers from structured data (section 16). |
 | `role` | no | object | 1.2. The role itself, for a job description (section 17). |
 | `asNeeded` | no | asNeeded[] | 1.2. Jobs with no schedule, done when something calls for them (section 17). |
+| `addons` | no | object | 1.5. Add-ons' data, by add-on name, such as the staff roster (section 20). |
 
 **Types.** An *id* matches `^[a-z0-9][a-z0-9-]{0,63}$`. A *date* is `YYYY-MM-DD`. A *date-time* is ISO 8601 with a time zone, e.g. `2026-10-05T09:12:00-05:00`. A *time* is 24-hour `HH:MM`. *Markdown* is described in section 4. A *role* is one of `outgoing`, `incoming`, `principal`, `owner`, `facilitator`.
 
@@ -187,12 +195,12 @@ Any object MAY carry extra fields whose names start with `x-`, for example `"x-o
 
 **Readers.** A tool that reads 1.x MUST open any later 1.x file. It MUST NOT reject the file because of fields it doesn't know. It SHOULD ignore them, tell the person that some parts may not show, and keep them if it rewrites the file.
 
-**Writers.** A file SHOULD declare the lowest version that has every field it uses: `"1.0"` when it uses only 1.0 fields, `"1.1"` when it uses 1.1 fields but none added in 1.2, `"1.2"` when it uses 1.2 fields but no `lead`, `"1.3"` when it uses `lead` but no `guides` and no `see` on a task, and `"1.4"` otherwise. A file that declares a version lower than the fields it uses is still readable; validators SHOULD warn about it. A tool that adds a newer field to a file SHOULD raise the declared version to match.
+**Writers.** A file SHOULD declare the lowest version that has every field it uses: `"1.0"` when it uses only 1.0 fields, `"1.1"` when it uses 1.1 fields but none added in 1.2, `"1.2"` when it uses 1.2 fields but no `lead`, `"1.3"` when it uses `lead` but no `guides` and no `see` on a task, `"1.4"` when it uses `guides` or `see` on a task but no `addons`, and `"1.5"` otherwise. A file that declares a version lower than the fields it uses is still readable; validators SHOULD warn about it. A tool that adds a newer field to a file SHOULD raise the declared version to match.
 
 **Schemas.** The schema rejects unknown fields (`additionalProperties: false`, apart from `x-` fields) so that writers catch typos. That strictness is a check for writers, not readers. To stop a strict schema from rejecting newer files:
 
 - `schema/v1.json` is always the schema for the newest 1.x. Because a minor version only adds optional fields, every older 1.x file is valid against it.
-- `schema/v1.0.json`, `schema/v1.1.json`, `schema/v1.2.json`, `schema/v1.3.json`, `schema/v1.4.json` and so on are frozen copies, for a writer that must prove a file uses nothing newer.
+- `schema/v1.0.json`, `schema/v1.1.json`, `schema/v1.2.json`, `schema/v1.3.json`, `schema/v1.4.json`, `schema/v1.5.json` and so on are frozen copies, for a writer that must prove a file uses nothing newer.
 - A validator that has only an older schema and meets a file with a higher minor version SHOULD treat unknown fields as warnings, not errors. The reference implementation (`core.js`) does this.
 
 ## 9. People (1.1)
@@ -449,8 +457,77 @@ The way to do a job is often already written down or recorded: a step-by-step gu
 
 A reader that doesn't know `guides` still lists the documents under the records, and a 1.0 reader shows the documents in the sections written for it (section 16), only not next to the task.
 
+## 20. Add-ons (1.5)
+
+Some of what a role runs doesn't fit the handover's lists: a staff roster, a stock count, a vehicle log. An add-on is a small tool for one of these, and `addons` is where it keeps its data, inside the handover file. The data then goes wherever the file goes: to another Mac in the data folder or a backup, to other people through a shared folder (section 6 merges each change item by item), and to the next person in the handover.
+
+**Add-ons** (`addons`, an object): one entry per add-on, keyed by its name, which follows the id rules (section 2). An entry is an object. This version defines one add-on, `roster`.
+
+- **Unknown add-ons.** A reader that doesn't know an add-on MUST keep its entry and write it back unchanged, as for any unknown field (section 8). Validators check only the add-ons they know.
+- **Lists of items with ids.** An add-on SHOULD keep its data in lists of objects with unique `id`s, so that two people changing different items on a shared folder never clash.
+- **No secrets.** Section 1 applies to every text field in an add-on.
+- **Changes are logged.** A tool that changes an add-on's data SHOULD add a line to `history` (section 13) saying what changed.
+- **Not for the principal.** Add-on data is for the people who run the role. Reports for the principal don't include it.
+
+### The staff roster (`addons.roster`)
+
+Who works which days at a house, villa or office: a fixed weekly pattern, the days that change it (public holidays, guest stays, leave), and who to call when a role is short. All its fields are optional lists.
+
+**Roles** (`roles`): `{id, name, relief, guestMinimum}`.
+- `name` (line, required): what the role is called, e.g. `"Security"`.
+- `relief`: the ids of the people to call when the role is short, in order of preference, first choice first. A relief option can be anyone on the roster: relief staff, or someone from another role who can cover. The role's own regular staff MUST NOT be listed. Each id MUST name a person in `staff`, once.
+- `guestMinimum` (integer, 0 to 9): during a guest stay, how many people should work as this role. 0 or absent: no minimum.
+
+**Staff** (`staff`): `{id, name, role, type, days, shift, avoidHolidays}`.
+- `name` (line, required). A first name or what the household calls them; no contact details.
+- `type`: `"regular"` (works set days in a role, the default) or `"relief"` (on call, no set days).
+- `role`: the id of their role in `roles`. Required for regular staff; relief staff MAY have one.
+- `days`: a regular person's usual days, as in section 5 (`"mon"` to `"sun"`).
+- `shift` (line): their usual hours, e.g. `"6pm–6am"`.
+- `avoidHolidays` (boolean): working a public holiday costs extra (double time, say), so a tool SHOULD flag it when they are rostered on one.
+
+**Public holidays** (`holidays`): `{id, date, name}`. The `id` is the date (`"2026-12-25"`), so a holiday is listed once.
+
+**Guest stays** (`guests`): `{id, from, to, label}`. `from` and `to` are dates, inclusive; `label` says who, e.g. `"Family of 6"`.
+
+**Changes** (`changes`): one person on one day, away from their usual pattern: `{id, date, person, off}` takes them off, `{id, date, person, as, shift}` puts them on. Exactly one of `off` and `as` is given.
+- `id` is `<date>-<person>`, so there is one change per person per day.
+- `off`: why they are off: `"leave"`, `"sick"`, `"off"` (a day off) or `"holiday"` (taken off a public holiday). It applies only to a regular person's usual day.
+- `as`: the id of the role they work as that day; `shift` (line) their hours that day, if not their usual ones.
+- Tools MAY drop changes long past, and SHOULD keep at least the last 60 days.
+
+**Accepted** (`accepted`): `{id, date, flag}`: a flag (below) the person has decided to leave as it is, so tools SHOULD NOT raise it again. `flag` is the flag's key; `id` is the date and the key as an id, e.g. `"2026-12-25-hol-ranger"`.
+
+```json
+"addons": {
+  "roster": {
+    "roles": [{ "id": "security", "name": "Security", "relief": ["marcus", "dwayne"], "guestMinimum": 1 }],
+    "staff": [
+      { "id": "ranger", "name": "Ranger", "role": "security", "days": ["thu", "fri"], "shift": "6pm–6am", "avoidHolidays": true },
+      { "id": "marcus", "name": "Marcus", "type": "relief", "shift": "6pm–6am" }
+    ],
+    "holidays": [{ "id": "2026-12-25", "date": "2026-12-25", "name": "Christmas Day" }],
+    "changes": [
+      { "id": "2026-12-25-marcus", "date": "2026-12-25", "person": "marcus", "as": "security" },
+      { "id": "2026-12-25-ranger", "date": "2026-12-25", "person": "ranger", "off": "holiday" }
+    ]
+  }
+}
+```
+
+**Worked out, not stored.** Who is on each day follows from the pattern and the changes: a regular person is on their usual days unless a change takes them off, and anyone with an `as` change is on that day as that role. Tools SHOULD look ahead (the reference implementation looks 8 weeks) and raise these flags, each offering the role's first free relief options in order:
+
+- **Double time** (key `hol:<person>`): someone with `avoidHolidays` is rostered on a public holiday. Offer relief in their place.
+- **A gap** (key `gap:<role>`): fewer people are on as a role than usually work it that day, because someone is off.
+- **Short for guests** (key `guest:<role>`): a guest stay is on and fewer people are on as a role than its `guestMinimum`.
+
+When no relief option is free, or none is named, the flag SHOULD say so, so the person can name one.
+
+**Sharing.** The newcomer copy (section 14) keeps the roster, without `accepted`: those were the outgoing person's decisions.
+
 ## Changelog
 
+- **1.5** (2026-11-30). Added `addons` (section 20), a place for add-ons to keep their data in the handover file so it moves and is shared with it, and the first add-on, the staff roster (`addons.roster`). Added `v1.5.json`. Changed the writers' rule to name 1.5. Nothing in 1.0 to 1.4 changed meaning.
 - **1.4** (2026-11-27). Added `guides` on tasks, `recurring` duties and jobs done as needed, and `see` on tasks (section 19), so a task or job can open its step-by-step guide, recording or reference section. Added the reference rule for `guides`, the rule to drop guides whose document is left out of a file, and `v1.4.json`. Changed the writers' rule to name 1.4. Nothing in 1.0 to 1.3 changed meaning.
 - **1.3** (2026-11-27). Added `lead` on `recurring` duties (section 18): how many days before its date a job has to start, so it goes on the list in time. Added `v1.3.json`. Changed the writers' rule to name 1.3. Nothing in 1.0, 1.1 or 1.2 changed meaning.
 

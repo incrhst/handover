@@ -246,6 +246,24 @@ const tools = [
       fs.writeFileSync(out, body);
       return "Saved " + out + "\n\n" + md;
     } },
+  { name: "get_roster", title: "Read the staff roster", annotations: RO,
+    description: "The staff roster kept in a handover (an add-on): the roles with their regular staff and relief options in order, the staff, this week day by day, upcoming public holidays and guest stays, and to_decide: what needs a decision in the next 8 weeks (double time on a public holiday, a role left short, a guest stay below a role's minimum), each with the fixes to offer as change_roster calls. With person and week, returns the week as a message to paste into WhatsApp.",
+    inputSchema: { type: "object", properties: { handover: HANDOVER, date: { type: "string", description: "YYYY-MM-DD; today in the handover's time zone if left out" }, week: { type: "string", description: "YYYY-MM-DD, any day of a week: return that week as a message instead" }, person: { type: "string", description: "With week: the message for one person (their id); leave out for everyone" } } },
+    run(a) {
+      const h = load(pick(a.handover)), date = a.date || todayIn(h);
+      if (!C.roster(h)) return "This handover has no staff roster. change_roster with op start adds one.";
+      if (a.week) { if (!/^\d{4}-\d{2}-\d{2}$/.test(a.week)) throw new Error("week is YYYY-MM-DD"); return C.rosterText(h, C.weekStart(a.week), a.person || null, h.title); }
+      return C.rosterSummary(h, date);
+    } },
+  { name: "change_roster", title: "Change the staff roster", annotations: WRITE,
+    description: "Change the staff roster kept in a handover. Ops and their args: " + C.rosterOps().map(o => o.op + " { " + Object.keys(o.params).map(k => k + (o.required.indexOf(k) > -1 ? " (required)" : "") + ": " + o.params[k]).join("; ") + " }: " + o.about).join(" ") + " People and roles are named by the ids get_roster returns. To act on a flag from get_roster, pass one of its fixes' op and args. Tell the person what you changed; the change log records it as made by an AI assistant.",
+    inputSchema: { type: "object", required: ["op"], properties: { handover: HANDOVER, op: { type: "string", enum: C.rosterOps().map(o => o.op) }, args: { type: "object", description: "The op's arguments, by the names above" } } },
+    run(a) {
+      if (!C.rosterOps().some(o => o.op === a.op)) throw new Error("op is one of " + C.rosterOps().map(o => o.op).join(", ") + ". Taking the whole roster out stays with the person, in the app.");
+      const id = pick(a.handover);
+      const r = update(id, h => C.rosterChange(h, a.op, a.args || {}, aiStamp(h)));
+      return r.message + " (" + id + ")";
+    } },
   { name: "fill_gap", title: "Fill a gap", annotations: WRITE,
     description: "Replace one {TODO: …} gap with what's missing (one line). Get the key from list_gaps. Refuses passwords, PINs, codes, keys and card or bank numbers: write where they are kept and who grants access instead.",
     inputSchema: { type: "object", required: ["key", "text"], properties: { handover: HANDOVER, key: { type: "string" }, text: { type: "string" } } },
@@ -299,7 +317,8 @@ const tools = [
 
 const INSTRUCTIONS = "These tools read and change the handovers in the Handover Mac app. A handover is one role being passed from an outgoing person to an incoming one: a first-weeks path, regular jobs, a reference and records. Start with list_handovers, then get_today for what to do now. " +
   "Every change is saved to the file and logged as made by an AI assistant, and records you add or edit show as AI drafts; tell the person what you changed. " +
-  "Never put passwords, PINs, codes, keys or card or bank numbers in a handover: say where they are kept and who grants access. Ticking jobs and tasks off stays with the person, in the app.";
+  "Never put passwords, PINs, codes, keys or card or bank numbers in a handover: say where they are kept and who grants access. Ticking jobs and tasks off stays with the person, in the app. " +
+  "A handover can carry a staff roster (get_roster, change_roster): before changing who works, say what you will change and check with the person, unless they asked for that change.";
 
 /* ================= MCP over stdio: one JSON-RPC message per line ================= */
 function send(msg) { process.stdout.write(JSON.stringify(msg) + "\n"); }

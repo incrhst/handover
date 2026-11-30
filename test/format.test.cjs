@@ -65,7 +65,8 @@ test("the EA example is the no-overlap reference case and uses every 1.1 and 1.2
 test("every 1.1 schema object allows x- fields and rejects unknown ones", () => {
   for (const [name, d] of Object.entries(schema.latest.$defs)) if (d.type === "object") {
     assert.equal(d.additionalProperties, false, name);
-    assert.deepEqual(d.patternProperties, { "^x-": true }, name);
+    // addons also takes add-ons this schema doesn't know, by name (spec section 20)
+    assert.deepEqual(d.patternProperties, name === "addons" ? { "^x-": true, "^[a-z0-9][a-z0-9-]{0,63}$": { type: "object" } } : { "^x-": true }, name);
   }
 });
 
@@ -122,7 +123,7 @@ test("visibility: nothing the audience may not see", () => {
 });
 
 test("versions: newer minors warn, a 1.0 file using 1.1 fields warns, 1.0 stays strict", () => {
-  let h = sample(); h.handover = "1.5"; h.somethingNew = true; h.recurring[0].alsoNew = 1;
+  let h = sample(); h.handover = "1.6"; h.somethingNew = true; h.recurring[0].alsoNew = 1;
   let v = C.validate(h); assert.deepEqual(v.errors, []); assert.ok(v.warnings.length === 2, v.warnings.join("\n"));
   h = ea(); h.handover = "1.0"; v = C.validate(h); assert.deepEqual(v.errors, []); assert.ok(v.warnings.some(w => /says "1\.0" but uses 1\.2 fields\. Set it to "1\.2"/.test(w)));
   h = ea(); h.handover = "1.1"; v = C.validate(h); assert.deepEqual(v.errors, []); assert.deepEqual(v.warnings, ['handover: the file says "1.1" but uses 1.2 fields. Set it to "1.2"']);

@@ -22,7 +22,7 @@ function validate(h){
   var ver = h.handover.split(".").map(Number);
   if (ver[0] !== 1) return {errors: ["handover: this app reads format version 1.x, but the file is version " + h.handover + ". Update the app."], warnings: []};
   strict = ver[1] <= MINOR; /* a newer minor version may add fields: report them as warnings, never reject (spec section 8) */
-  keys(h, "", ["$schema","handover","id","title","summary","from","updated","timezone","settings","path","recurring","questions","sections","progress"].concat(V11, V12));
+  keys(h, "", ["$schema","handover","id","title","summary","from","updated","timezone","settings","path","recurring","questions","sections","progress"].concat(V11, V12, V15));
   pat(h, "id", "", ID, "lowercase letters, digits and dashes, e.g. ops-lead", true);
   if (h.title === undefined) errors.push("title: required"); else text(h, "title", "", true);
   if (h.summary !== undefined) text(h, "summary", "", false);
@@ -90,13 +90,15 @@ function validate(h){
 }
 
 /* ================= Validation of the 1.1 objects (spec sections 9 to 16) ================= */
-var MINOR = 4;
+var MINOR = 5;
 var ROLES = ["outgoing","incoming","principal","owner","facilitator"];
 var ASKS = ["breaks","profile","access","limits","confid","emergency","signoff"];
 var FINAL = ["recurring","in-progress","decisions","context","access","exceptions","decide"];
 var V11 = ["audience","profile","people","stakeholders","plan","asks","gaps","inProgress","rules","decisions","risks","systems","documents","decide","finalCheck","signoff","followUps","catchUps","history","rendered"];
 /* 1.2: the role itself (for a job description), jobs done as needed, and an area on regular jobs */
 var V12 = ["role","asNeeded"];
+/* 1.5: add-ons keep their data in the file (spec section 20) */
+var V15 = ["addons"];
 /* 1.3: a lead time on regular jobs (spec section 18) */
 /* 1.4: guides on tasks and jobs, and a section on first-weeks tasks (spec section 19) */
 function uses14(h){
@@ -107,6 +109,7 @@ function uses14(h){
 /* The lowest minor version that has every field h uses (spec section 8) */
 function usesMinor(h){
   if (!h || typeof h !== "object") return 0;
+  if (h.addons !== undefined) return 5;
   if (uses14(h)) return 4;
   if (Array.isArray(h.recurring) && h.recurring.some(function(r){ return r && r.lead !== undefined; })) return 3;
   if (V12.some(function(k){ return h[k] !== undefined; }) || (Array.isArray(h.recurring) && h.recurring.some(function(r){ return r && r.area !== undefined; }))) return 2;
@@ -229,6 +232,8 @@ function validate11(h, c){
   /* 1.2 */
   if (h.role !== undefined) fields(h.role, "role", ROLE);
   list(h.asNeeded, "asNeeded", SPEC11.asNeeded, function(o, q){ if (typeof o.see === "string" && !c.sec[o.see]) errors.push(q + '.see: no section has id "' + o.see + '"'); c.guides(o, q); });
+  /* 1.5 */
+  validateAddons(h, c, list);
   if (h.rendered !== undefined){
     if (!Array.isArray(h.rendered)) errors.push("rendered: must be a list of section ids");
     else h.rendered.forEach(function(id, i){ if (!c.sec[id]) errors.push("rendered[" + i + ']: no section has id "' + id + '"'); else if (h.rendered.indexOf(id) !== i) errors.push("rendered[" + i + ']: "' + id + '" is listed twice'); });
@@ -822,6 +827,7 @@ function mergeHandover(base, mine, theirs){
   var h = merge3(b, m, t, [], out);
   if (Array.isArray(h.history)) h.history.sort(function(x, y){ return String(x.at) < String(y.at) ? -1 : String(x.at) > String(y.at) ? 1 : 0; });
   if (rendered) h = withRendered(h);
+  if (mObj(h.addons) && mObj(h.addons.roster)) tidyRoster(h.addons.roster);  /* one side may have removed a person the other named (spec section 20) */
   dropLostGuides(h);  /* one side may have taken out a document the other made a guide (spec section 19) */
   return {h: h, conflicts: out.conflicts, renamed: out.renamed};
 }
@@ -1312,6 +1318,7 @@ function exportProfile(h, profile, audience){
   if (profile === "newcomer"){
     PROCESS.forEach(function(k){ delete o[k]; });
     if (o.from) delete o.from.paid;
+    if (o.addons && o.addons.roster) delete o.addons.roster.accepted;   /* the outgoing person's decisions (spec section 20) */
     eachItem(o, function(item){ ["added","addedBy","aiDrafted","visibleTo","contactVisibleTo","closed"].forEach(function(k){ delete item[k]; }); });
   }
   dropLostGuides(o);
@@ -2721,9 +2728,427 @@ function docXlsx(doc){
   return zip(files);
 }
 
-var api = {version: "1.4", shareNote: SHARE_NOTE, guidesFor: guidesFor, guideLabel: guideLabel, docType: DOC_TYPE, validate: validate, schedule: schedule, reminders: reminders, summaryFor: summaryFor, nagItems: nagItems, nagTimes: nagTimes, workHours: workHours, attention: attention, notifyPlan: notifyPlan, nagLevels: Object.keys(NAG), ticksSince: ticksSince, calendarFile: calendarFile, zoneTime: zoneTime, occursOn: occursOn, cadence: cadence, leadWords: leadWords, maxLead: MAX_LEAD, nice: nice, zoneParts: zoneParts, addDays: addDays, mergeProgress: mergeProgress, mergeHandover: mergeHandover, contentOnly: contentOnly,
+/* ================= Add-ons (spec section 20): the staff roster =================
+   Who works which days: a fixed weekly pattern, the days that change it (public holidays, guest stays,
+   leave) and each role's relief options in order. Flags what needs a decision, each with one-click fixes:
+   someone who avoids public holidays rostered on one (double time), a role short because someone is off,
+   and a guest stay below a role's minimum. Everything here works on the file: no other storage. */
+var ROSTER_LISTS = ["roles","staff","holidays","guests","changes","accepted"];
+var OFF_REASONS = ["leave","sick","off","holiday"];
+var OFF_TEXT = {leave: "on leave", sick: "off sick", off: "on a day off", holiday: "taken off the holiday"};
+var OFF_LABEL = {leave: "Leave", sick: "Sick", off: "Day off", holiday: "Holiday swap"};
+var ROSTER_AHEAD = 56, ROSTER_KEEP = 120, ROSTER_MAX = {roles: 20, staff: 40, holidays: 120, guests: 300};
+/* Public holidays to start from. Check them against the official list each year. */
+var HOLIDAY_PRESETS = {
+  jm: {name: "Jamaica, December 2026 to December 2027", days: [
+    ["2026-12-25", "Christmas Day"], ["2026-12-26", "Boxing Day"], ["2027-01-01", "New Year's Day"], ["2027-02-10", "Ash Wednesday"],
+    ["2027-03-26", "Good Friday"], ["2027-03-29", "Easter Monday"], ["2027-05-24", "Labour Day"], ["2027-08-02", "Emancipation Day"],
+    ["2027-08-06", "Independence Day"], ["2027-10-18", "National Heroes Day"], ["2027-12-25", "Christmas Day"], ["2027-12-27", "Boxing Day"]]}
+};
+var ROSTER_SPEC = {
+  roles: {o: {id: "id", name: "line", relief: "skip", guestMinimum: "int"}, r: ["id","name"]},
+  staff: {o: {id: "id", name: "line", type: E(["regular","relief"]), role: "id", days: "skip", shift: "line", avoidHolidays: "bool"}, r: ["id","name"]},
+  holidays: {o: {id: "id", date: "date", name: "line"}, r: ["id","date","name"]},
+  guests: {o: {id: "id", from: "date", to: "date", label: "line"}, r: ["id","from","to"]},
+  changes: {o: {id: "id", date: "date", person: "id", off: E(OFF_REASONS), as: "id", shift: "line"}, r: ["id","date","person"]},
+  accepted: {o: {id: "id", date: "date", flag: "skip"}, r: ["id","date","flag"]}
+};
+var FLAG = /^(hol|gap|guest):[a-z0-9][a-z0-9-]{0,63}$/;
+
+/* The roster in h, every list present (empty when the file has none). null when the file has no roster. */
+function roster(h){
+  var a = h && h.addons && h.addons.roster;
+  if (!a || typeof a !== "object") return null;
+  var r = {}; ROSTER_LISTS.forEach(function(k){ r[k] = Array.isArray(a[k]) ? a[k] : []; });
+  return r;
+}
+function rFind(list, id){ for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i]; return null; }
+function regular(p){ return p.type !== "relief"; }
+function roleName(r, id){ var x = rFind(r.roles, id); return x ? x.name : id; }
+function holidayOn(r, d){ for (var i = 0; i < r.holidays.length; i++) if (r.holidays[i].date === d) return r.holidays[i]; return null; }
+function guestsOn(r, d){ return r.guests.filter(function(g){ return g.from <= d && d <= g.to; }); }
+function weekStart(d){ return addDays(d, -DAYS.indexOf(dayName(d))); }
+/* Whether a person is on that day, and as what: {on, kind: normal|extra|off|none, shift, as (role id), reason, base} */
+function rosterStatus(r, p, d){
+  var c = rFind(r.changes, d + "-" + p.id), base = regular(p) && (p.days || []).indexOf(dayName(d)) > -1;
+  if (c && c.as) return {on: true, kind: "extra", shift: c.shift || p.shift || "", as: c.as, base: base};
+  if (base && c && c.off) return {on: false, kind: "off", reason: c.off, base: true};
+  if (base) return {on: true, kind: "normal", shift: p.shift || "", as: p.role, base: true};
+  return {on: false, kind: "none", base: false};
+}
+/* A role's regular staff and its relief options, in order */
+function roleView(r, roleId){
+  var role = rFind(r.roles, roleId) || {};
+  return {regular: r.staff.filter(function(p){ return regular(p) && p.role === roleId; }),
+    relief: (role.relief || []).map(function(id){ return rFind(r.staff, id); }).filter(Boolean)};
+}
+/* The role's relief options who are free that day, first choice first */
+function reliefFree(r, roleId, d){ return roleView(r, roleId).relief.filter(function(p){ return !rosterStatus(r, p, d).on; }); }
+function onAs(r, roleId, d){ return r.staff.filter(function(p){ var s = rosterStatus(r, p, d); return s.on && s.as === roleId; }); }
+function accepted(r, d, key){ return r.accepted.some(function(a){ return a.date === d && a.flag === key; }); }
+/* What needs deciding on one day: [{key, date, severity: crit|warn|info, text, fixes: [{label, op, args, primary}]}] */
+function rosterFlags(r, d){
+  var out = [], hol = holidayOn(r, d), gs = guestsOn(r, d);
+  function noRelief(roleId){
+    if (reliefFree(r, roleId, d).length) return "";
+    return roleView(r, roleId).relief.length ? " Every " + roleName(r, roleId) + " relief option is already working that day." : " No relief is named for " + roleName(r, roleId) + " yet.";
+  }
+  function fixes(roleId, shift, insteadOf){
+    return reliefFree(r, roleId, d).slice(0, 2).map(function(p, i){
+      var args = {person: p.id, date: d, as: roleId};
+      if (shift || p.shift) args.shift = shift || p.shift;
+      if (insteadOf) args.instead_of = insteadOf;
+      return {label: "Put " + p.name + " on", op: "put_on", args: args, primary: i === 0};
+    });
+  }
+  if (hol) r.staff.forEach(function(p){
+    var s = rosterStatus(r, p, d), key = "hol:" + p.id;
+    if (s.on && s.kind === "normal" && p.avoidHolidays && !accepted(r, d, key))
+      out.push({key: key, date: d, severity: "warn", text: p.name + " is rostered on " + hol.name + ". That shift is double time." + noRelief(p.role),
+        fixes: fixes(p.role, p.shift, p.id).concat([{label: "Keep, pay double", op: "accept", args: {date: d, flag: key}}])});
+  });
+  r.roles.forEach(function(role){
+    var want = r.staff.filter(function(p){ return regular(p) && p.role === role.id && (p.days || []).indexOf(dayName(d)) > -1; });
+    var have = onAs(r, role.id, d), key = "gap:" + role.id;
+    if (want.length && have.length < want.length && !accepted(r, d, key)){
+      var away = want.filter(function(p){ return !rosterStatus(r, p, d).on; });
+      if (!away.length) return;
+      out.push({key: key, date: d, severity: "crit", text: "No " + role.name + " cover: " + away.map(function(p){ return p.name + " is " + OFF_TEXT[rosterStatus(r, p, d).reason || "off"]; }).join(", ") + "." + noRelief(role.id),
+        fixes: fixes(role.id, away[0].shift).concat([{label: "Leave uncovered", op: "accept", args: {date: d, flag: key}}])});
+    }
+  });
+  if (gs.length) r.roles.forEach(function(role){
+    var n = role.guestMinimum || 0, have = onAs(r, role.id, d).length, key = "guest:" + role.id;
+    if (n > 0 && have < n && !accepted(r, d, key) && !out.some(function(f){ return f.key === "gap:" + role.id; })){
+      var usual = r.staff.filter(function(p){ return p.role === role.id && p.shift; })[0];
+      out.push({key: key, date: d, severity: "info", text: "Guests in (" + gs.map(function(g){ return g.label || "guests"; }).join(", ") + "): " + have + " of " + n + " " + role.name + " on." + noRelief(role.id),
+        fixes: fixes(role.id, usual && usual.shift).concat([{label: "Fine as is", op: "accept", args: {date: d, flag: key}}])});
+    }
+  });
+  return out;
+}
+/* Every flag from today for the next days (default 8 weeks), soonest first */
+function rosterAttention(h, today, days){
+  var r = roster(h); if (!r || !r.staff.length) return [];
+  var out = [];
+  for (var i = 0; i < (days || ROSTER_AHEAD); i++) out = out.concat(rosterFlags(r, addDays(today, i)));
+  return out;
+}
+/* One week, day by day: [{date, holiday, guests, on: [{person, name, shift, as, changed}], off: [{person, name, reason}]}] */
+function rosterWeek(h, start){
+  var r = roster(h) || roster({addons: {roster: {}}});
+  return [0,1,2,3,4,5,6].map(function(i){
+    var d = addDays(start, i), hol = holidayOn(r, d), on = [], off = [];
+    r.staff.forEach(function(p){
+      var s = rosterStatus(r, p, d);
+      if (s.on) on.push({person: p.id, name: p.name, shift: s.shift, as: s.as, role: roleName(r, s.as), changed: s.kind === "extra"});
+      else if (s.kind === "off") off.push({person: p.id, name: p.name, reason: s.reason});
+    });
+    return {date: d, holiday: hol ? hol.name : null, guests: guestsOn(r, d).map(function(g){ return g.label || "Guests"; }), on: on, off: off};
+  });
+}
+/* The week as a message to paste into WhatsApp: for one person, or for everyone */
+function rosterText(h, start, personId, place){
+  var r = roster(h); if (!r) return "";
+  var week = rosterWeek(h, start);
+  if (personId){
+    var p = rFind(r.staff, personId); if (!p) return "";
+    var lines = week.map(function(w){
+      var s = w.on.filter(function(x){ return x.person === p.id; })[0];
+      return s ? nice(w.date) + ": " + (s.shift || "on") + (s.changed && s.as !== p.role ? " (covering " + s.role + ")" : "") + (w.holiday ? ", " + w.holiday : "") : null;
+    }).filter(Boolean);
+    return "Hi " + p.name.split(" ")[0] + ", your shifts for the week of " + nice(start) + ":\n\n" + (lines.length ? lines.join("\n") : "No shifts this week.");
+  }
+  return (place || "The roster") + ", week of " + nice(start) + "\n" + week.map(function(w){
+    return "\n" + nice(w.date) + (w.holiday ? " (" + w.holiday + ")" : "") + "\n" + (w.on.length ? w.on.map(function(x){ return "• " + (x.name + " " + (x.shift || "")).trim(); }).join("\n") : "• nobody rostered");
+  }).join("\n");
+}
+/* Everything about the roster, for a person or an AI assistant to read */
+function rosterSummary(h, today){
+  var r = roster(h); if (!r) return null;
+  var ws = weekStart(today), week = rosterWeek(h, ws);
+  return {
+    roles: r.roles.map(function(role){ var v = roleView(r, role.id); return {role: role.id, name: role.name, regular: v.regular.map(function(p){ return p.name; }), relief_in_order: v.relief.map(function(p){ return {person: p.id, name: p.name}; }), guest_minimum: role.guestMinimum || 0}; }),
+    staff: r.staff.map(function(p){ var o = {person: p.id, name: p.name, type: p.type || "regular"}; if (p.role) o.role = p.role; if (regular(p)) o.usual_days = p.days || []; if (p.shift) o.shift = p.shift; if (p.avoidHolidays) o.avoid_public_holidays = true; return o; }),
+    this_week: week, double_time_shifts_this_week: week.reduce(function(n, w){ return n + (w.holiday ? w.on.length : 0); }, 0),
+    to_decide: rosterAttention(h, today),
+    upcoming_public_holidays: r.holidays.filter(function(x){ return x.date >= today; }).slice(0, 6).map(function(x){ return {date: x.date, name: x.name}; }),
+    guest_stays: r.guests.filter(function(g){ return g.to >= today; })
+  };
+}
+
+/* ----- Changing the roster: rosterChange(h, op, args, o) -> {h, message}. Throws with a message for the person. ----- */
+function rErr(msg, field){ var e = new Error(msg); if (field) e.field = field; return e; }
+function rLine(v, what, field, req){
+  v = String(v === undefined || v === null ? "" : v).replace(/\s*\r?\n\s*/g, " ").trim().slice(0, 120);
+  if (!v){ if (req) throw rErr("Give " + what + ".", field); return ""; }
+  var why = secretReason(v); if (why) throw rErr(why + SECRET_HELP, field);
+  return v;
+}
+function rDate(v, field){ if (typeof v !== "string" || !DATE.test(v) || isNaN(utc(v))) throw rErr((field || "date") + " needs a date like 2026-12-25.", field || "date"); return v; }
+function newId(list, text, noun){ var base = slugFor(text, noun), id = base, k = 2; while (rFind(list, id)) id = base + "-" + k++; return id; }
+function rPerson(r, id, field){ var p = rFind(r.staff, String(id || "")); if (!p) throw rErr("No one on the roster has the id " + JSON.stringify(id) + ".", field || "person"); return p; }
+/* A role by id or by name; with make, a new name becomes a new role */
+function rRole(r, v, field, make){
+  var s = String(v || "").trim(); if (!s) throw rErr("Give the role.", field || "role");
+  var x = rFind(r.roles, s) || r.roles.filter(function(o){ return o.name.toLowerCase() === s.toLowerCase(); })[0];
+  if (x) return x;
+  if (!make) throw rErr("There's no role called " + JSON.stringify(s) + " on the roster.", field || "role");
+  if (r.roles.length >= ROSTER_MAX.roles) throw rErr("A roster holds at most " + ROSTER_MAX.roles + " roles.", field || "role");
+  x = {id: newId(r.roles, s, "role"), name: rLine(s, "the role", field || "role", true)};
+  r.roles.push(x); return x;
+}
+/* One person's change on one day; fn(change or null) returns the new change or null */
+function setChange(r, d, pid, fn){
+  var id = d + "-" + pid, i = -1;
+  r.changes.forEach(function(c, j){ if (c.id === id) i = j; });
+  var next = fn(i > -1 ? r.changes[i] : null);
+  if (next){ next = Object.assign({id: id, date: d, person: pid}, next); if (i > -1) r.changes[i] = next; else r.changes.push(next); }
+  else if (i > -1) r.changes.splice(i, 1);
+}
+function byDate(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
+var ROSTER_OPS = {
+  start: {about: "Add a staff roster to this handover, empty. Then add people with save_person.", run: function(){ return "Roster added."; }},
+  remove: {app: true, about: "Take the roster out of this handover, with everything in it.", run: function(){ return "Roster removed."; }},
+  save_role: {about: "Add a role, or rename one (give role).", params: {role: "id of the role to rename", name: "e.g. Security"}, req: ["name"],
+    run: function(r, a){
+      var name = rLine(a.name, "the role a name", "name", true), x = a.role ? rRole(r, a.role) : null;
+      if (r.roles.some(function(o){ return o !== x && o.name.toLowerCase() === name.toLowerCase(); })) throw rErr("There's already a role called " + name + ".", "name");
+      if (x){ var was = x.name; x.name = name; return was === name ? "No change." : "Role " + was + " renamed " + name + "."; }
+      rRole(r, name, "name", true); return "Role " + name + " added.";
+    }},
+  remove_role: {about: "Take a role off the roster. Its regular staff must be moved or removed first.", params: {role: "id or name"}, req: ["role"],
+    run: function(r, a){
+      var x = rRole(r, a.role);
+      if (r.staff.some(function(p){ return regular(p) && p.role === x.id; })) throw rErr("Move or remove " + x.name + "'s regular staff first.", "role");
+      r.roles = r.roles.filter(function(o){ return o !== x; });
+      r.staff.forEach(function(p){ if (p.role === x.id) delete p.role; });
+      r.changes = r.changes.filter(function(c){ return c.as !== x.id; });
+      r.accepted = r.accepted.filter(function(c){ return c.flag !== "gap:" + x.id && c.flag !== "guest:" + x.id; });
+      return "Role " + x.name + " removed.";
+    }},
+  save_person: {about: "Add a person, or change one (give person). Regular staff work set days in their role; relief staff are on call with no set days. A new role name adds the role.",
+    params: {person: "id of the person to change", name: "what the household calls them", role: "id or name of their role", type: "regular | relief", days: "regular: the usual days, e.g. [\"thu\",\"fri\"]", shift: "usual hours, e.g. 6pm–6am", avoid_holidays: "true: flag it when they are rostered on a public holiday (double time)", relief_for: "roles (ids or names) to add them to as a relief option, at the end of the list"},
+    req: ["name"],
+    run: function(r, a){
+      var was = a.person ? rPerson(r, a.person) : null;
+      if (!was && r.staff.length >= ROSTER_MAX.staff) throw rErr("A roster holds at most " + ROSTER_MAX.staff + " people.");
+      var name = rLine(a.name, "the person's name", "name", true);
+      var type = a.type === "relief" || a.type === "regular" ? a.type : was ? was.type || "regular" : "regular";
+      var p = was ? clone(was) : {id: newId(r.staff, name, "person"), name: name};
+      p.name = name;
+      if (type === "relief") p.type = "relief"; else delete p.type;
+      var role = a.role !== undefined && String(a.role).trim() ? rRole(r, a.role, "role", true) : a.role !== undefined ? null : was && was.role ? rFind(r.roles, was.role) : null;
+      if (role) p.role = role.id; else delete p.role;
+      if (type === "regular" && !role) throw rErr("Give " + name + "'s role.", "role");
+      if (type === "regular"){
+        var days = a.days !== undefined ? [].concat(a.days || []).map(function(x){ return String(x).toLowerCase().slice(0, 3); }) : (p.days || []);
+        if (days.some(function(x){ return DAYS.indexOf(x) < 0; })) throw rErr("Days are mon, tue, wed, thu, fri, sat and sun.", "days");
+        days = DAYS.filter(function(x){ return days.indexOf(x) > -1; });
+        if (days.length) p.days = days; else delete p.days;
+      } else delete p.days;
+      if (a.shift !== undefined){ var sh = rLine(a.shift, "the hours", "shift"); if (sh) p.shift = sh; else delete p.shift; }
+      if (a.avoid_holidays !== undefined){ if (a.avoid_holidays === true || a.avoid_holidays === "true" || a.avoid_holidays === "on") p.avoidHolidays = true; else delete p.avoidHolidays; }
+      if (was) r.staff[r.staff.indexOf(was)] = p; else r.staff.push(p);
+      /* Regular staff of a role aren't its relief */
+      r.roles.forEach(function(o){ if (o.relief && regular(p) && p.role === o.id){ o.relief = o.relief.filter(function(x){ return x !== p.id; }); if (!o.relief.length) delete o.relief; } });
+      [].concat(a.relief_for || []).forEach(function(v){
+        var o = rRole(r, v, "relief_for", true);
+        if (regular(p) && p.role === o.id) return;
+        o.relief = (o.relief || []).filter(function(x){ return x !== p.id; }).concat([p.id]);
+      });
+      return was ? name + " updated." : name + " added" + (type === "relief" ? " as relief." : " to " + role.name + ".");
+    }},
+  remove_person: {about: "Take a person off the roster.", params: {person: "id"}, req: ["person"],
+    run: function(r, a){
+      var p = rPerson(r, a.person);
+      r.staff = r.staff.filter(function(x){ return x !== p; });
+      r.roles.forEach(function(o){ if (o.relief){ o.relief = o.relief.filter(function(x){ return x !== p.id; }); if (!o.relief.length) delete o.relief; } });
+      r.changes = r.changes.filter(function(c){ return c.person !== p.id; });
+      r.accepted = r.accepted.filter(function(c){ return c.flag !== "hol:" + p.id; });
+      return p.name + " removed.";
+    }},
+  set_relief: {about: "Name a role's relief options, in order of preference, first choice first. Replaces the list. Anyone on the roster can be one: relief staff, or someone from another role who can cover. Flags offer the first free option.",
+    params: {role: "id or name", relief: "person ids in order; an empty list clears it"}, req: ["role", "relief"],
+    run: function(r, a){
+      var o = rRole(r, a.role), ids = [];
+      [].concat(a.relief || []).forEach(function(v){ var p = rPerson(r, v, "relief"); if (regular(p) && p.role === o.id) throw rErr(p.name + " already works as " + o.name + ". Name others as relief.", "relief"); if (ids.indexOf(p.id) < 0) ids.push(p.id); });
+      if (ids.length) o.relief = ids; else delete o.relief;
+      return ids.length ? o.name + " relief: " + ids.map(function(id){ return rFind(r.staff, id).name; }).join(", then ") + "." : "No relief named for " + o.name + ".";
+    }},
+  set_guest_minimum: {about: "During a guest stay, have at least count people working as role (0 turns it off).", params: {role: "id or name", count: "0 to 9"}, req: ["role", "count"],
+    run: function(r, a){
+      var o = rRole(r, a.role), n = +a.count;
+      if (!(n >= 0 && n <= 9 && Math.floor(n) === n)) throw rErr("The guest minimum is a whole number from 0 to 9.", "count");
+      if (n) o.guestMinimum = n; else delete o.guestMinimum;
+      return n ? "With guests in, at least " + n + " " + o.name + "." : "No guest minimum for " + o.name + ".";
+    }},
+  add_holiday: {about: "Add a public holiday.", params: {date: "YYYY-MM-DD", name: "e.g. Christmas Day"}, req: ["date", "name"],
+    run: function(r, a){
+      var d = rDate(a.date), name = rLine(a.name, "the holiday's name", "name", true), x = rFind(r.holidays, d);
+      if (x){ x.name = name; return name + " updated."; }
+      if (r.holidays.length >= ROSTER_MAX.holidays) throw rErr("Too many holidays listed. Remove past ones first.");
+      r.holidays.push({id: d, date: d, name: name}); r.holidays.sort(byDate);
+      return name + " (" + nice(d) + ") added.";
+    }},
+  add_holidays: {about: "Add a country's public holidays in one go. Presets: " + Object.keys(HOLIDAY_PRESETS).map(function(k){ return k + " (" + HOLIDAY_PRESETS[k].name + ")"; }).join(", ") + ".", params: {preset: Object.keys(HOLIDAY_PRESETS).join(" | ")}, req: ["preset"],
+    run: function(r, a){
+      var pre = HOLIDAY_PRESETS[String(a.preset || "").toLowerCase()];
+      if (!pre) throw rErr("Choose a list: " + Object.keys(HOLIDAY_PRESETS).join(", ") + ".", "preset");
+      var n = 0;
+      pre.days.forEach(function(x){ if (!rFind(r.holidays, x[0]) && r.holidays.length < ROSTER_MAX.holidays){ r.holidays.push({id: x[0], date: x[0], name: x[1]}); n++; } });
+      r.holidays.sort(byDate);
+      return n + " public holidays added (" + pre.name + "). Check them against this year's official list.";
+    }},
+  remove_holiday: {about: "Remove a public holiday.", params: {date: "YYYY-MM-DD"}, req: ["date"],
+    run: function(r, a){
+      var d = rDate(a.date), x = rFind(r.holidays, d); if (!x) throw rErr("There's no public holiday on " + nice(d) + ".", "date");
+      r.holidays = r.holidays.filter(function(o){ return o !== x; });
+      r.accepted = r.accepted.filter(function(c){ return !(c.date === d && /^hol:/.test(c.flag)); });
+      return x.name + " removed.";
+    }},
+  add_guests: {about: "Add a guest stay. While it lasts, the roles' guest minimums apply.", params: {from: "arrival, YYYY-MM-DD", to: "departure, YYYY-MM-DD", label: "who, e.g. Family of 6"}, req: ["from", "to"],
+    run: function(r, a){
+      var f = rDate(a.from, "from"), t = rDate(a.to, "to"), label = rLine(a.label, "who is staying", "label");
+      if (t < f){ var x = f; f = t; t = x; }
+      if (r.guests.length >= ROSTER_MAX.guests) throw rErr("Too many guest stays listed. Remove past ones first.");
+      var g = {id: newId(r.guests, "stay " + f, "stay"), from: f, to: t};
+      if (label) g.label = label;
+      r.guests.push(g); r.guests.sort(function(x, y){ return x.from < y.from ? -1 : x.from > y.from ? 1 : 0; });
+      return "Guest stay " + nice(f) + " to " + nice(t) + " added.";
+    }},
+  remove_guests: {about: "Remove a guest stay.", params: {stay: "the stay's id"}, req: ["stay"],
+    run: function(r, a){
+      var g = rFind(r.guests, String(a.stay || "")); if (!g) throw rErr("There's no guest stay with that id.", "stay");
+      r.guests = r.guests.filter(function(o){ return o !== g; });
+      return "Guest stay " + nice(g.from) + " to " + nice(g.to) + " removed.";
+    }},
+  take_off: {about: "Take a person off one of their usual days.", params: {person: "id", date: "YYYY-MM-DD", reason: OFF_REASONS.join(" | ")}, req: ["person", "date", "reason"],
+    run: function(r, a){
+      var p = rPerson(r, a.person), d = rDate(a.date), why = OFF_REASONS.indexOf(a.reason) > -1 ? a.reason : null;
+      if (!why) throw rErr("Say why: " + OFF_REASONS.join(", ") + ".", "reason");
+      if (!rosterStatus(r, p, d).base) throw rErr(p.name + " doesn't usually work on " + nice(d) + ". To undo an extra shift, put them back to their usual pattern.", "date");
+      setChange(r, d, p.id, function(){ return {off: why}; });
+      return p.name + " off " + nice(d) + " (" + OFF_LABEL[why].toLowerCase() + ").";
+    }},
+  put_on: {about: "Put a person on for one day, or change their hours that day. With instead_of, that person comes off the day (a swap).",
+    params: {person: "id", date: "YYYY-MM-DD", as: "id or name of the role they work as (default: their own, or instead_of's)", shift: "hours that day", instead_of: "id of the person to take off that day"}, req: ["person", "date"],
+    run: function(r, a){
+      var p = rPerson(r, a.person), d = rDate(a.date), other = a.instead_of ? rPerson(r, a.instead_of, "instead_of") : null;
+      if (other === p) throw rErr("Choose someone else to put on.", "instead_of");
+      var role = a.as ? rRole(r, a.as, "as") : rFind(r.roles, other ? other.role : p.role);
+      if (!role) throw rErr("Say which role " + p.name + " works as that day.", "as");
+      var shift = rLine(a.shift, "the hours", "shift") || (other && other.shift) || "";
+      setChange(r, d, p.id, function(){ var c = {as: role.id}; if (shift && shift !== p.shift || shift && role.id !== p.role) c.shift = shift; return c; });
+      if (other) setChange(r, d, other.id, function(){ return rosterStatus(r, other, d).base ? {off: holidayOn(r, d) ? "holiday" : "off"} : null; });
+      return p.name + " on " + nice(d) + " as " + role.name + (other ? " instead of " + other.name : "") + ".";
+    }},
+  reset_day: {about: "Put a person back to their usual pattern for one day.", params: {person: "id", date: "YYYY-MM-DD"}, req: ["person", "date"],
+    run: function(r, a){
+      var p = rPerson(r, a.person), d = rDate(a.date);
+      setChange(r, d, p.id, function(){ return null; });
+      return p.name + " back to the usual pattern on " + nice(d) + ".";
+    }},
+  accept: {about: "Leave a flag as it is (pay the double time, leave the gap), so it isn't raised again. flag is the flag's key.", params: {date: "YYYY-MM-DD", flag: "the flag's key, e.g. hol:ranger"}, req: ["date", "flag"],
+    run: function(r, a){
+      var d = rDate(a.date), k = String(a.flag || "");
+      if (!FLAG.test(k)) throw rErr("flag must be a flag's key, like hol:ranger or gap:security.", "flag");
+      var id = d + "-" + k.replace(":", "-");
+      if (!rFind(r.accepted, id)) r.accepted.push({id: id, date: d, flag: k});
+      return "Noted. It won't be raised again.";
+    }}
+};
+/* Drop what no longer points anywhere: after a change, and after merging two copies (one may have removed a person the other named) */
+function tidyRoster(a){
+  var staff = {}, roles = {};
+  (a.staff || []).forEach(function(p){ staff[p.id] = p; });
+  (a.roles || []).forEach(function(o){ roles[o.id] = true; });
+  (a.roles || []).forEach(function(o){
+    if (!Array.isArray(o.relief)) return;
+    o.relief = o.relief.filter(function(id, i){ var p = staff[id]; return p && o.relief.indexOf(id) === i && !(regular(p) && p.role === o.id); });
+    if (!o.relief.length) delete o.relief;
+  });
+  if (a.changes) a.changes = a.changes.filter(function(c){ if (c.as && c.off) delete c.off; return staff[c.person] && (!c.as || roles[c.as]); });
+  return a;
+}
+function rosterChange(h, op, args, o){
+  o = o || {}; args = args || {};
+  var def = ROSTER_OPS[op];
+  if (!def) throw rErr("There's no roster change called " + op + ".");
+  var out = clone(h), today = o.date || zoneParts(h.timezone).date, msg;
+  out.addons = out.addons || {};
+  if (op === "remove"){
+    if (!out.addons.roster) throw rErr("This handover has no roster.");
+    delete out.addons.roster; if (!Object.keys(out.addons).length) delete out.addons;
+    msg = def.run();
+  } else {
+    if (op !== "start" && !out.addons.roster) throw rErr("This handover has no roster yet. Add one first.");
+    if (op === "start" && out.addons.roster) throw rErr("This handover already has a roster.");
+    var r = roster({addons: {roster: out.addons.roster || {}}});
+    ROSTER_LISTS.forEach(function(k){ r[k] = r[k].slice(); });
+    msg = def.run(r, args);
+    /* Changes and accepted flags long past are dropped */
+    var cut = addDays(today, -ROSTER_KEEP);
+    r.changes = r.changes.filter(function(c){ return c.date >= cut; }).sort(function(x, y){ return x.id < y.id ? -1 : x.id > y.id ? 1 : 0; });
+    r.accepted = r.accepted.filter(function(c){ return c.date >= cut; });
+    var a = {}, keep = out.addons.roster || {};
+    Object.keys(keep).forEach(function(k){ if (ROSTER_LISTS.indexOf(k) < 0) a[k] = keep[k]; });   /* x- extensions stay */
+    ROSTER_LISTS.forEach(function(k){ if (r[k].length) a[k] = r[k]; });
+    out.addons.roster = tidyRoster(a);
+  }
+  o.idPrefix = "roster";
+  logChange(out, o, "Changed the roster in the app: " + msg.replace(/\.$/, "") + ".");
+  return {h: finish(out, o), message: msg};
+}
+/* The ops an AI assistant may use, with their parameters: for the MCP server */
+function rosterOps(){
+  return Object.keys(ROSTER_OPS).filter(function(k){ return !ROSTER_OPS[k].app; }).map(function(k){ var d = ROSTER_OPS[k]; return {op: k, about: d.about, params: d.params || {}, required: d.req || []}; });
+}
+/* Validation of addons (spec section 20), called from validate11 */
+function validateAddons(h, c, list){
+  var errors = c.errors, a = h.addons;
+  if (a === undefined) return;
+  if (!c.isObj(a)){ errors.push("addons: must be an object, with one entry per add-on"); return; }
+  Object.keys(a).forEach(function(k){ if (!ID.test(k) && k.indexOf("x-") !== 0) errors.push('addons.' + k + ': an add-on name is lowercase letters, digits and dashes'); else if (!c.isObj(a[k])) errors.push("addons." + k + ": must be an object"); });
+  var ro = a.roster; if (!c.isObj(ro)) return;
+  c.keys(ro, "addons.roster", ROSTER_LISTS);
+  var p = "addons.roster.";
+  var roles = list(ro.roles, p + "roles", ROSTER_SPEC.roles, function(o, q){ if (o.guestMinimum !== undefined && o.guestMinimum > 9) errors.push(q + ".guestMinimum: must be 0 to 9"); });
+  var staff = {}; (Array.isArray(ro.staff) ? ro.staff : []).forEach(function(x){ if (c.isObj(x) && typeof x.id === "string") staff[x.id] = x; });
+  list(ro.staff, p + "staff", ROSTER_SPEC.staff, function(o, q){
+    if (o.role !== undefined && typeof o.role === "string" && !roles[o.role]) errors.push(q + '.role: no role has id "' + o.role + '"');
+    if (o.type !== "relief" && o.role === undefined) errors.push(q + ".role: required for regular staff");
+    if (o.days !== undefined){
+      if (!Array.isArray(o.days) || o.days.some(function(d, i){ return DAYS.indexOf(d) < 0 || o.days.indexOf(d) !== i; })) errors.push(q + ".days: a list of different days from mon, tue, wed, thu, fri, sat, sun");
+      else if (o.type === "relief") c.warnings.push(q + ".days: relief staff have no usual days, so these are ignored");
+    }
+  });
+  (Array.isArray(ro.roles) ? ro.roles : []).forEach(function(o, i){
+    if (!c.isObj(o) || o.relief === undefined) return;
+    var q = p + "roles[" + i + "].relief";
+    if (!Array.isArray(o.relief)){ errors.push(q + ": must be a list of person ids"); return; }
+    o.relief.forEach(function(id, j){
+      var x = staff[id];
+      if (!x) errors.push(q + "[" + j + ']: no one on the roster has id "' + id + '"');
+      else if (o.relief.indexOf(id) !== j) errors.push(q + "[" + j + ']: "' + id + '" is listed twice');
+      else if (x.type !== "relief" && x.role === o.id) errors.push(q + "[" + j + "]: " + x.name + " already works as " + o.name + ", so can't be its relief");
+    });
+  });
+  list(ro.holidays, p + "holidays", ROSTER_SPEC.holidays, function(o, q){ if (o.id !== o.date) errors.push(q + ".id: must be the date, " + o.date); });
+  list(ro.guests, p + "guests", ROSTER_SPEC.guests, function(o, q){ if (typeof o.from === "string" && typeof o.to === "string" && o.to < o.from) errors.push(q + ".to: is before from"); });
+  list(ro.changes, p + "changes", ROSTER_SPEC.changes, function(o, q){
+    if ((o.off === undefined) === (o.as === undefined)) errors.push(q + ": give either off (taken off) or as (put on), not both");
+    if (typeof o.person === "string" && !staff[o.person]) errors.push(q + '.person: no one on the roster has id "' + o.person + '"');
+    if (typeof o.as === "string" && !roles[o.as]) errors.push(q + '.as: no role has id "' + o.as + '"');
+    if (o.id !== o.date + "-" + o.person) errors.push(q + ".id: must be " + o.date + "-" + o.person);
+  });
+  list(ro.accepted, p + "accepted", ROSTER_SPEC.accepted, function(o, q){ if (typeof o.flag !== "string" || !FLAG.test(o.flag)) errors.push(q + ".flag: must be a flag's key, like hol:ranger or gap:security"); });
+}
+
+var api = {version: "1.5", shareNote: SHARE_NOTE, guidesFor: guidesFor, guideLabel: guideLabel, docType: DOC_TYPE, validate: validate, schedule: schedule, reminders: reminders, summaryFor: summaryFor, nagItems: nagItems, nagTimes: nagTimes, workHours: workHours, attention: attention, notifyPlan: notifyPlan, nagLevels: Object.keys(NAG), ticksSince: ticksSince, calendarFile: calendarFile, zoneTime: zoneTime, occursOn: occursOn, cadence: cadence, leadWords: leadWords, maxLead: MAX_LEAD, nice: nice, zoneParts: zoneParts, addDays: addDays, mergeProgress: mergeProgress, mergeHandover: mergeHandover, contentOnly: contentOnly,
   textFields: textFields, findGaps: findGaps, gapCounts: gapCounts, overlap: overlap, phaseLabel: phaseLabel, phases: PHASES, gates: gates, askMinutes: askMinutes,
   canSee: canSee, exportProfile: exportProfile, renderSections: renderSections, withRendered: withRendered, roles: ROLES, roleName: ROLE_NAME,
-  exportKinds: exportKinds, itemsDocument: itemsDocument, docMarkdown: docMarkdown, docHtml: docHtml, docPdf: docPdf, docDocx: docDocx, docXlsx: docXlsx, base64: base64, parseBlocks: parseBlocks, blocksText: blocksText, gapList: gapList, fillGap: fillGap, fillGaps: fillGaps, secretReason: secretReason, closeItem: closeItem, reopenItem: reopenItem, closeHow: CLOSE_HOW, closeLabel: CLOSE_LABEL, reports: REPORTS, principalReport: principalReport, principalReports: principalReports, reportTitle: reportTitle, usesMinor: usesMinor, areaParts: areaParts, whenNeeded: whenNeeded, roleFacts: ROLE_FACTS, addItem: addItem, addFields: ADD_FIELDS, deleteItem: deleteItem, deletable: DELETABLE, roleFields: ROLE_FIELDS, roleValues: roleValues, editRole: editRole, planFields: PLAN_FIELDS, planValues: planValues, editPlan: editPlan, listNoun: LIST_NOUN, editItem: editItem, editFields: editFields, editValues: editValues, fieldApplies: fieldApplies, transitionKit: transitionKit, readKit: readKit, todoList: todoList, todoPlan: todoPlan};
+  exportKinds: exportKinds, itemsDocument: itemsDocument, docMarkdown: docMarkdown, docHtml: docHtml, docPdf: docPdf, docDocx: docDocx, docXlsx: docXlsx, base64: base64, parseBlocks: parseBlocks, blocksText: blocksText, gapList: gapList, fillGap: fillGap, fillGaps: fillGaps, secretReason: secretReason, closeItem: closeItem, reopenItem: reopenItem, closeHow: CLOSE_HOW, closeLabel: CLOSE_LABEL, reports: REPORTS, principalReport: principalReport, principalReports: principalReports, reportTitle: reportTitle, usesMinor: usesMinor, areaParts: areaParts, whenNeeded: whenNeeded, roleFacts: ROLE_FACTS, addItem: addItem, addFields: ADD_FIELDS, deleteItem: deleteItem, deletable: DELETABLE, roleFields: ROLE_FIELDS, roleValues: roleValues, editRole: editRole, planFields: PLAN_FIELDS, planValues: planValues, editPlan: editPlan, listNoun: LIST_NOUN, editItem: editItem, editFields: editFields, editValues: editValues, fieldApplies: fieldApplies, transitionKit: transitionKit, readKit: readKit, todoList: todoList, todoPlan: todoPlan,
+  roster: roster, rosterStatus: rosterStatus, rosterFlags: rosterFlags, rosterAttention: rosterAttention, rosterWeek: rosterWeek, rosterText: rosterText, rosterSummary: rosterSummary, rosterChange: rosterChange, rosterOps: rosterOps, roleView: function(h, roleId){ var r = roster(h); return r ? roleView(r, roleId) : {regular: [], relief: []}; }, weekStart: weekStart, holidayPresets: HOLIDAY_PRESETS, offReasons: OFF_REASONS, offLabel: OFF_LABEL};
 if (typeof module === "object" && module.exports) module.exports = api; else root.HandoverCore = api;
 })(typeof window !== "undefined" ? window : this);

@@ -61,9 +61,9 @@ test("initialize agrees a protocol version, lists the tools, and answers nothing
   assert.equal(byId[4].error.code, -32601);
   assert.deepEqual(byId[5].result, {});
   const tools = byId[2].result.tools;
-  assert.deepEqual(tools.map(t => t.name), ["list_handovers", "get_today", "get_handover", "search", "list_gaps", "make_report", "fill_gap", "add_record", "edit_item", "close_item", "reopen_item"]);
+  assert.deepEqual(tools.map(t => t.name), ["list_handovers", "get_today", "get_handover", "search", "list_gaps", "make_report", "get_roster", "change_roster", "fill_gap", "add_record", "edit_item", "close_item", "reopen_item"]);
   tools.forEach(t => { assert.equal(t.inputSchema.type, "object", t.name); assert.equal(typeof t.annotations.readOnlyHint, "boolean", t.name); });
-  assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name), ["list_handovers", "get_today", "get_handover", "search", "list_gaps"]);
+  assert.deepEqual(tools.filter(t => t.annotations.readOnlyHint).map(t => t.name), ["list_handovers", "get_today", "get_handover", "search", "list_gaps", "get_roster"]);
 });
 
 test("the server answers when another script loads it, as Claude Desktop's Node does", () => {
@@ -234,4 +234,26 @@ test("the extension bundle's manifest lists every tool the server has", () => {
   assert.equal(m.server.entry_point, "server/mcp-server.cjs");
   assert.equal(m.tools, "__TOOLS__", "filled in by scripts/build-mcpb.sh from the server");
   assert.ok(m.compatibility.platforms.includes("darwin"));
+});
+
+test("get_roster and change_roster read and change the staff roster, logged as an AI change", () => {
+  const dir = folder(["sample"]);
+  assert.match(tool(dir, "get_roster", { handover: STUDIO }).text, /no staff roster/);
+  assert.equal(tool(dir, "change_roster", { handover: STUDIO, op: "start" }).error, false);
+  tool(dir, "change_roster", { handover: STUDIO, op: "save_person", args: { name: "Ranger", role: "Security", days: ["thu", "fri"], shift: "6pm–6am", avoid_holidays: true } });
+  tool(dir, "change_roster", { handover: STUDIO, op: "save_person", args: { name: "Marcus", type: "relief", relief_for: ["security"] } });
+  tool(dir, "change_roster", { handover: STUDIO, op: "add_holiday", args: { date: "2026-12-25", name: "Christmas Day" } });
+  const r = tool(dir, "get_roster", { handover: STUDIO, date: "2026-11-30" }).json;
+  const f = r.to_decide.find(x => x.key === "hol:ranger");
+  assert.equal(f.fixes[0].label, "Put Marcus on");
+  // a flag's fix is a change_roster call as it stands
+  assert.match(tool(dir, "change_roster", { handover: STUDIO, op: f.fixes[0].op, args: f.fixes[0].args }).text, /^Marcus on Fri 25 Dec as Security instead of Ranger\./);
+  const h = read(dir, STUDIO);
+  assert.equal(h.handover, "1.5");
+  assert.deepEqual(C.validate(h).errors, []);
+  assert.deepEqual([lastChange(h).source, lastChange(h).text], ["ai", "Changed the roster by an AI assistant: Marcus on Fri 25 Dec as Security instead of Ranger."]);
+  assert.match(tool(dir, "get_roster", { handover: STUDIO, week: "2026-12-23", person: "marcus" }).text, /^Hi Marcus/);
+  const bad = tool(dir, "change_roster", { handover: STUDIO, op: "remove" });
+  assert.equal(bad.error, true);
+  assert.equal(read(dir, STUDIO).addons.roster.staff.length, 2);
 });
