@@ -79,6 +79,15 @@ Set `"handover": "1.4"` to use it. The tools raise the version for you when they
 - **Converting.** An SOP that is a separate document stays a document; link it, never paste it into the file. A short procedure with no home of its own can become a section, named with `see`.
 - `exportProfile` and `merge` take out guides whose document was left out (closed in a newcomer copy, or not visible to the audience), and leave out a `guides` list that becomes empty.
 
+## What 1.5 adds
+
+Set `"handover": "1.5"` to use it. The tools raise the version for you when they add it.
+
+- **`addons`**: a top-level object where add-ons keep their data, keyed by add-on name, so the data moves and is shared with the file. Keep any add-on you don't know exactly as it is.
+- **`addons.roster`**, the staff roster: `roles` (`{id, name, relief: [person ids, first choice first], guestMinimum}`), `staff` (`{id, name, type: regular|relief, role, days, shift, avoidHolidays}`), `holidays` (`{id: the date, date, name}`), `guests` (`{id, from, to, label}`), `changes` (`{id: "<date>-<person>", date, person, off}` or `{…, as: role id, shift}`) and `accepted` (`{id, date, flag}`). A role's own regular staff are never its relief.
+- **Don't write it by hand.** `rosterChange(h, op, args, {date, source})` makes every change and logs it; `rosterOps()` lists the ops and their args; `rosterSummary(h, today)` gives the roles, staff, this week and `to_decide`, the flags for the next 8 weeks, each with `fixes` that are `rosterChange` calls; `rosterText(h, weekStart, person)` is the week as a WhatsApp message.
+- **Interviewing.** Ask for a roster only when the role runs staff on a pattern (a villa, a house, an office). Ask who works which days and hours, which roles there are, who to call when each role is short and in what order, who should not work public holidays, and the minimum per role while guests are in. Never pay rates or phone numbers.
+
 Read `references/SPEC.md` when you need the exact rules, such as overdue logic, visibility or versioning.
 
 ## Tasks

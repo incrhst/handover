@@ -531,6 +531,63 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
 .is-kit [data-edit],.is-kit [data-add],.is-kit [data-close],.is-kit [data-reopen],.is-kit [data-export],.is-kit .addrow,.is-kit #gaps,.is-kit #switchBtn,.is-kit [data-cmd="close"],.is-kit [data-cmd="report"]{display:none!important}
 .is-kit #main .todo{cursor:auto}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.step-bar i,.toast{transition:none}.flash{animation:none}}
+/* Staff roster (add-on, spec section 20) */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rflags{list-style:none;margin:0;padding:0}
+.rflag{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.rflag:first-child{border-top:0;padding-top:2px}
+.rflag .dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:7px;background:var(--ink-3)}
+.rflag.s-crit .dot{background:var(--red)}
+.rflag.s-warn .dot{background:var(--todo-dot)}
+.rflag.s-info .dot{background:var(--c-look)}
+.rflag .d{flex:none;width:94px;font-weight:700;font-size:14px;padding-top:1px}
+.rflag .m{flex:1;min-width:0}
+.rflag .fx{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rflag .fx .closebtn,.addrow .closebtn + .closebtn{margin-left:0}
+.closebtn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.closebtn.danger{color:var(--red)}
+.rweek-nav{display:flex;gap:6px}
+.rweek-nav .btn{min-height:34px}
+.rgrid th,.rgrid td{white-space:nowrap;padding:7px 8px}
+.rgrid th .sub{display:block;font-weight:500;font-size:12px;color:var(--ink-3)}
+.rgrid th.hol{color:var(--orange)}
+.rgrid th.hol .sub{color:var(--orange)}
+.rgrid th .sub.g{color:var(--c-look)}
+.rgrid tbody th{background:none;font-size:14px;color:var(--ink)}
+.rcell{display:block;width:100%;text-align:left;font:inherit;font-size:13.5px;border:0;background:none;color:var(--ink);padding:4px 6px;border-radius:6px;cursor:pointer}
+span.rcell{cursor:default}
+button.rcell:hover,button.rcell:focus-visible{background:var(--surface-2)}
+.rcell.r-empty{color:var(--ink-3)}
+.rcell.r-off{color:var(--red)}
+.rcell.r-extra{color:var(--accent);font-weight:650}
+.rcopy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:14px}
+.rcopy select,.rrole-f select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.rrole{padding:16px 0;border-top:1px solid var(--line)}
+.rrole:first-of-type{border-top:0}
+.rrole-h{display:flex;align-items:baseline;gap:10px}
+.rrole-h h3{margin:0;font-size:1.1rem}
+.rrole-h .closebtn{margin-left:0}
+.rrelief{margin:4px 0 10px;padding-left:1.4em}
+.rrelief li{padding:3px 0}
+.rrelief li .rn{margin-right:10px}
+.rrelief .racts{display:inline-flex;gap:4px}
+.rrelief .racts .closebtn{margin-left:0}
+.rrole-f{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center;font-size:14px}
+.rperson{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.rperson h4{margin:0}
+.rtwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;margin-top:22px}
+.rtwo .block + .block{margin-top:0}
+.rlist{list-style:none;margin:0;padding:0}
+.rlist li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)}
+.rlist li:first-child{border-top:0}
+.rlist .d{flex:none;min-width:84px;font-weight:650;font-size:14px}
+.rfoot{margin:22px 0 0;font-size:14px}
+.rfoot .closebtn{margin-left:6px}
+.rdays{border:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.rdays legend{padding:0;margin-bottom:6px;width:100%}
+.rdays small{width:100%}
+.addon-offer{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:22px}
+.addon-offer p{margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -610,11 +667,13 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
           <div class="wrap" id="overviewWrap">
             <div class="qchips" id="qchips"></div>
             <div class="tiles" id="tiles"></div>
+            <div id="addonOffer"></div>
           </div>
         </div>
         <div class="wrap view" data-view="today" id="todayWrap" hidden></div>
         <div class="wrap view" data-view="path" id="pathWrap" hidden></div>
         <div class="wrap view" data-view="jobs" id="jobsWrap" hidden></div>
+        <div class="wrap view" data-view="roster" id="rosterWrap" hidden></div>
         <div class="wrap view" data-view="guides" id="guidesWrap" hidden></div>
         <div class="wrap view" data-view="people" id="peopleWrap" hidden></div>
         <div class="wrap view" data-view="decide" id="decideWrap" hidden></div>
@@ -791,6 +850,17 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
       <p id="editMsg" hidden></p>
     </div>
     <footer><button class="btn danger" type="button" id="editDelete" hidden>Delete</button><button class="btn" type="button" id="editCancel">Cancel</button><button class="btn primary" type="submit" id="editGo">Save changes</button></footer>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="rosterDlg" aria-labelledby="rosterDlgTitle">
+  <form method="dialog" id="rosterForm">
+    <header><h2 id="rosterDlgTitle">Roster</h2><p id="rosterDlgIntro"></p></header>
+    <div class="dlg-body">
+      <div id="rosterFields"></div>
+      <p id="rosterMsg" hidden></p>
+    </div>
+    <footer><button class="btn danger" type="button" id="rosterDelete" hidden>Remove</button><button class="btn" type="button" id="rosterCancel">Cancel</button><button class="btn primary" type="submit">Save</button></footer>
   </form>
 </dialog>
 
@@ -1181,6 +1251,7 @@ var ICONS = {
   decide: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
   rules: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   systems: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16.5 6.5l3 3M14 9l2 2"/>',
+  roster: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/>',
   role: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   reference: '<path d="M6.5 3H18a1 1 0 0 1 1 1v17l-6.5-4L6 21V4a1 1 0 0 1 .5-1z"/>',
   open: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.2"/>',
@@ -1194,11 +1265,11 @@ document.querySelectorAll(".side-foot [data-icon]").forEach(function(el){ el.inn
 /* Each group has one quiet hue, on its icons only: Do, Look up and Track can be told apart at a glance */
 var VIEWS = [
   ["", "", [["overview", "Overview"]]],
-  ["Do", "do", [["today", "Today"], ["path", "First weeks"], ["jobs", "Regular jobs"]]],
+  ["Do", "do", [["today", "Today"], ["path", "First weeks"], ["jobs", "Regular jobs"], ["roster", "Staff roster"]]],
   ["Look up", "look", [["guides", "Guides"], ["people", "People"], ["decide", "Who decides"], ["rules", "When this happens"], ["systems", "Systems and access"], ["role", "About the role"], ["reference", "Reference"]]],
   ["Track", "track", [["open", "Open items"], ["handover", "Handover plan"]]]
 ];
-var VIEW_WRAP = {overview: "v-overview", today: "todayWrap", path: "pathWrap", jobs: "jobsWrap", guides: "guidesWrap", people: "peopleWrap", decide: "decideWrap", rules: "rulesWrap", systems: "systemsWrap", role: "roleWrap", reference: "ask", open: "recordsWrap", handover: "handoverWrap", settings: "settingsView"};
+var VIEW_WRAP = {overview: "v-overview", today: "todayWrap", path: "pathWrap", jobs: "jobsWrap", roster: "rosterWrap", guides: "guidesWrap", people: "peopleWrap", decide: "decideWrap", rules: "rulesWrap", systems: "systemsWrap", role: "roleWrap", reference: "ask", open: "recordsWrap", handover: "handoverWrap", settings: "settingsView"};
 function hasView(v){
   if (v === "overview" || v === "settings") return true;
   if (v === "reference") return !!((H.questions || []).length || visibleSections().length);
@@ -1215,6 +1286,10 @@ function viewFacts(){
   } else f.today = {cnt: att.length || "", v: att.length ? plural(att.length, "thing", "things") : "Nothing", s: "Needs attention"};
   if (p.length){ var t = 0, d = 0; p.forEach(function(st){ var x = stats(st); t += x.n; d += x.d; }); f.path = {cnt: d + "/" + t, v: d + " of " + t + " done", s: d === t ? "All done" : "Now: " + p[currentStage()].title}; }
   var jn = (H.recurring || []).length, an = (H.asNeeded || []).length;
+  if (C.roster(H)){
+    var rc = RFLAGS.filter(function(x){ return x.severity === "crit"; }).length, rn = (C.roster(H).staff || []).length;
+    f.roster = {cnt: RFLAGS.length || "", bad: !!rc, v: RFLAGS.length ? plural(RFLAGS.length, "thing", "things") + " to decide" : "All covered", s: rc ? plural(rc, "day is", "days are") + " short" : plural(rn, "person", "people") + " on the roster", sbad: !!rc};
+  }
   f.jobs = {cnt: jn + an, v: plural(jn + an, "job", "jobs"), s: an ? an + " done as needed" : "Each on its schedule"};
   var docs = (H.documents || []).filter(open_), kinds = Object.keys(DOCPLURAL).filter(function(k){ return docs.some(function(x){ return (x.type || "other") === k; }); });
   f.guides = {cnt: docs.length || "", v: docs.length ? plural(docs.length, "guide", "guides") : "None yet", s: docs.length ? kinds.slice(0, 3).map(function(k){ return DOCPLURAL[k].toLowerCase(); }).join(", ").replace(/^./, function(c){ return c.toUpperCase(); }) : "Add the guides for doing the work"};
@@ -1282,7 +1357,7 @@ function render(){
   TODAY = zoneParts(H.timezone).date;
   document.title = H.title;
   $("fmtVersion").textContent = C.version + (H.handover !== C.version ? " (this file uses " + H.handover + ")" : "");
-  renderHero(); renderToday(); renderJobs(); renderPath(); renderGuides(); renderRole(); renderPeople(); renderDecide(); renderRecords(); renderRules(); renderSystems(); renderHandover(); renderAsk(); renderRefs();
+  renderRoster(); renderHero(); renderToday(); renderJobs(); renderPath(); renderGuides(); renderRole(); renderPeople(); renderDecide(); renderRecords(); renderRules(); renderSystems(); renderHandover(); renderAsk(); renderRefs();
   syncReminders();
   $("notes").value = S.notes || "";
   var is11 = has11();
@@ -1299,6 +1374,7 @@ function render(){
   }
   $("autoExportNote").textContent = KIT ? "Your ticks and notes are kept in this browser only. Use Share & export to save today's task sheet, or your progress as a handover file." : native ? "Each morning at " + exportTime() + " a task sheet for the day is saved in your data folder." : "Use Share & export to save today's task sheet.";
   countGaps();
+  $("addonOffer").innerHTML = !KIT && !C.roster(H) ? '<section class="panel addon-offer no-print"><div><b>Staff roster</b><p class="muted">Who works which days, with public holidays, guest stays and leave flagged before they cost double time or leave a role short. Kept in this handover file.</p></div><button type="button" class="btn" data-rstart="1">Add a staff roster</button></section>' : "";
   renderNav(); applyView();
 }
 function exportTime(){ return (H.settings && H.settings.dailyExportTime) || "07:00"; }
@@ -1336,11 +1412,12 @@ function underWay(sc, date){ return sc.start.filter(function(o){ var t = S.recur
 /* "Start: …" for a job whose lead time begins on a later day */
 function startsLabel(o){ return o.starts ? "Start: " : ""; }
 function renderToday(){
-  var w = $("todayWrap"), att = attention(TODAY);
-  if (!(H.recurring || []).length && !(H.asNeeded || []).length && !att.length){ w.innerHTML = ""; return; }
+  var w = $("todayWrap"), att = attention(TODAY), rsoon = C.rosterAttention(H, TODAY, 7);
+  if (!(H.recurring || []).length && !(H.asNeeded || []).length && !att.length && !rsoon.length){ w.innerHTML = ""; return; }
   var sc = schedule(TODAY), dueDone = sc.due.filter(function(o){ return isDone(o.r.id, o.date); }).length;
   var cols = "";
   if (att.length) cols += '<div class="col attention"><h3>Needs attention <span class="count">' + att.length + "</span></h3>" + att.map(function(a){ return '<div class="duty plain"><span class="t">' + a.html + '</span><span class="when">' + a.when + (a.close || "") + "</span></div>"; }).join("") + "</div>";
+  if (rsoon.length) cols += '<div class="col attention"><h3>Roster <span class="count">' + rsoon.length + "</span></h3>" + rsoon.map(function(f){ return '<div class="duty plain"><span class="t">' + esc(f.text) + '</span><span class="when">' + esc(nice(f.date)) + ' <button type="button" class="closebtn" data-go-view="roster">Decide…</button></span></div>'; }).join("") + "</div>";
   if (sc.overdue.length) cols += '<div class="col overdue"><h3>Overdue <span class="count">' + sc.overdue.length + "</span></h3>" + sc.overdue.map(function(o){ return dutyHtml(o, true); }).join("") + "</div>";
   var uw = underWay(sc, TODAY), uwOpen = uw.filter(function(o){ return !isDone(o.r.id, o.date); }).length;
   if (uw.length) cols += '<div class="col"><h3 title="Jobs that take time: they go on the list their lead time before they are due">Start now <span class="count">' + uwOpen + "</span></h3>" + uw.map(function(o){ return dutyHtml(o, false); }).join("") + "</div>";
@@ -1694,6 +1771,214 @@ function renderGuides(){
     bar + (dc.length ? body : '<p class="muted">No guides yet. Add the step-by-step guides, templates and recordings for doing the work, then choose them on a task or job with <b>Edit…</b>.</p>') + "</section>";
 }
 
+/* ================= Staff roster (add-on, spec section 20) =================
+   Kept in the handover file, so it moves and is shared with it. Every change goes through C.rosterChange
+   and saveContent, the same path as any other edit: merged item by item on a shared folder, and logged. */
+var RWEEK = null, RFLAGS = [], RALL = false, RDLG = null;
+var SEV_LABEL = {crit: "Gap", warn: "Double time", info: "Guests"};
+function rosterEditable(){ return !KIT; }
+function shortDays(days){ return (days || []).map(function(d){ return d.charAt(0).toUpperCase() + d.slice(1); }).join(", "); }
+function rbtn(label, op, args, extra){ return '<button type="button" class="closebtn' + (extra && extra.cls ? " " + extra.cls : "") + '" data-rop="' + op + '" data-rargs="' + esc(JSON.stringify(args || {})) + '"' + (extra && extra.confirm ? ' data-rconfirm="' + esc(extra.confirm) + '"' : "") + (extra && extra.title ? ' title="' + esc(extra.title) + '" aria-label="' + esc(extra.title) + '"' : "") + ">" + esc(label) + "</button>"; }
+function flagHtml(f, i, link){
+  var fx = rosterEditable() ? f.fixes.map(function(x, j){ return '<button type="button" class="closebtn' + (x.primary ? " primary" : "") + '" data-rfix="' + i + ":" + j + '">' + esc(x.label) + "</button>"; }).join("") : "";
+  return '<li class="rflag s-' + f.severity + '"><span class="dot" title="' + SEV_LABEL[f.severity] + '" aria-hidden="true"></span><span class="d">' + esc(nice(f.date)) + '</span><div class="m"><span class="vh">' + SEV_LABEL[f.severity] + ": </span>" + esc(f.text) +
+    (fx || link ? '<div class="fx">' + fx + (link ? '<button type="button" class="closebtn" data-go-view="roster">Open the roster</button>' : "") + "</div>" : "") + "</div></li>";
+}
+function renderRoster(){
+  var w = $("rosterWrap"), r = C.roster(H);
+  RFLAGS = r ? C.rosterAttention(H, TODAY) : [];
+  if (!r){ w.innerHTML = ""; RWEEK = null; return; }
+  var ed = rosterEditable(), parts = [];
+  if (!RWEEK) RWEEK = C.weekStart(TODAY);
+  var people = r.staff.slice().sort(function(a, b){ return (a.type === "relief") - (b.type === "relief"); });
+  var roleOf = function(id){ var x = r.roles.filter(function(o){ return o.id === id; })[0]; return x ? x.name : ""; };
+
+  /* What needs a decision, soonest first */
+  var shown = RALL ? RFLAGS : RFLAGS.slice(0, 8);
+  parts.push('<section class="panel block" id="roster-decide"><div class="panel-head"><h2>Staff roster</h2>' + (RFLAGS.length ? '<span class="muted">' + plural(RFLAGS.length, "thing", "things") + " to decide in the next 8 weeks</span>" : "") + "</div>" +
+    (!r.staff.length ? '<p class="muted">Add the staff and their usual days first. The roster then flags public holidays that cost double time, days a role is short because someone is off, and guest stays that need more cover, with the relief to call.</p>'
+      : RFLAGS.length ? '<ul class="rflags">' + shown.map(function(f, i){ return flagHtml(f, i); }).join("") + "</ul>" + (RFLAGS.length > shown.length || RALL && RFLAGS.length > 8 ? '<div class="addrow"><button type="button" class="closebtn" data-rall="1">' + (RALL ? "Show fewer" : "Show all " + RFLAGS.length) + "</button></div>" : "")
+      : '<p class="muted" style="margin:0">Nothing to decide in the next 8 weeks: every role is covered and no one is rostered on double time.</p>') + "</section>");
+
+  /* The week */
+  if (r.staff.length){
+    var week = C.rosterWeek(H, RWEEK), opts = '<option value="">Everyone</option>' + people.map(function(p){ return '<option value="' + esc(p.id) + '">' + esc(p.name) + "</option>"; }).join("");
+    var head = "<tr><th scope=\"col\">Who</th>" + week.map(function(d){ return '<th scope="col"' + (d.holiday ? ' class="hol"' : "") + ">" + esc(nice(d.date)) + (d.holiday ? '<span class="sub">' + esc(d.holiday) + "</span>" : "") + (d.guests.length ? '<span class="sub g">Guests: ' + esc(d.guests.join(", ")) + "</span>" : "") + "</th>"; }).join("") + "</tr>";
+    var rows = people.map(function(p){
+      return '<tr><th scope="row">' + esc(p.name) + '<span class="sub">' + esc(p.type === "relief" ? "Relief" : roleOf(p.role)) + "</span></th>" + week.map(function(d){
+        var on = d.on.filter(function(x){ return x.person === p.id; })[0], off = d.off.filter(function(x){ return x.person === p.id; })[0];
+        var cls = on ? (on.changed ? "r-extra" : "r-on") : off ? "r-off" : "r-empty";
+        var txt = on ? (on.shift || "On") + (on.changed && on.as !== p.role ? " · " + on.role : "") : off ? "Off · " + C.offLabel[off.reason] : "–";
+        var tip = p.name + ", " + nice(d.date) + ": " + (on ? "on" + (on.shift ? " " + on.shift : "") + (on.as ? " as " + on.role : "") : off ? "off (" + C.offLabel[off.reason].toLowerCase() + ")" : "not rostered");
+        return "<td>" + (ed ? '<button type="button" class="rcell ' + cls + '" data-rcell="' + esc(p.id + "|" + d.date) + '" title="' + esc(tip + ". Change…") + '">' + esc(txt) + "</button>" : '<span class="rcell ' + cls + '" title="' + esc(tip) + '">' + esc(txt) + "</span>") + "</td>";
+      }).join("") + "</tr>";
+    }).join("");
+    var dt = week.reduce(function(n, d){ return n + (d.holiday ? d.on.length : 0); }, 0);
+    parts.push('<section class="panel block" id="roster-week"><div class="panel-head"><h2>Week of ' + esc(nice(RWEEK, "long").replace(/^\w+, /, "")) + "</h2>" +
+      '<div class="rweek-nav no-print"><button type="button" class="btn" data-rweek="-7" aria-label="Previous week">‹</button><button type="button" class="btn" data-rweek="0"' + (RWEEK === C.weekStart(TODAY) ? " disabled" : "") + '>This week</button><button type="button" class="btn" data-rweek="7" aria-label="Next week">›</button></div></div>' +
+      (dt ? '<p class="muted" style="margin:-6px 0 10px">' + plural(dt, "shift", "shifts") + " on a public holiday this week.</p>" : "") +
+      '<div class="table-wrap"><table class="rgrid"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>" +
+      '<div class="rcopy no-print"><label for="rcopyWho">Send the week by WhatsApp</label><select id="rcopyWho">' + opts + '</select><button type="button" class="btn" data-rcopy="1">Copy the message</button></div>' +
+      (ed ? '<p class="muted" style="margin:10px 0 0">Click a day to take someone off, put someone on or change their hours.</p>' : "") + "</section>");
+  }
+
+  /* Roles and relief */
+  var rolesHtml = r.roles.map(function(o){
+    var v = C.roleView(H, o.id), ids = v.relief.map(function(p){ return p.id; });
+    var cand = people.filter(function(p){ return ids.indexOf(p.id) < 0 && !(p.type !== "relief" && p.role === o.id); });
+    var list = v.relief.length ? '<ol class="rrelief">' + v.relief.map(function(p, i){
+      var up = ids.slice(), down = ids.slice(), out = ids.filter(function(x){ return x !== p.id; });
+      if (i > 0){ up[i] = up[i - 1]; up[i - 1] = p.id; }
+      if (i < ids.length - 1){ down[i] = down[i + 1]; down[i + 1] = p.id; }
+      return "<li><span class=\"rn\">" + esc(p.name) + ' <span class="muted">' + esc(p.type === "relief" ? "relief" : roleOf(p.role)) + "</span></span>" +
+        (ed ? '<span class="racts">' + (i > 0 ? rbtn("↑", "set_relief", {role: o.id, relief: up}, {title: "Move " + p.name + " up"}) : "") + (i < ids.length - 1 ? rbtn("↓", "set_relief", {role: o.id, relief: down}, {title: "Move " + p.name + " down"}) : "") + rbtn("Remove", "set_relief", {role: o.id, relief: out}, {title: "Remove " + p.name + " from " + o.name + " relief"}) + "</span>" : "") + "</li>";
+    }).join("") + "</ol>" : '<p class="muted" style="margin:4px 0 8px">No relief named. Flags for ' + esc(o.name) + " will say so.</p>";
+    return '<div class="rrole"><div class="rrole-h"><h3>' + esc(o.name) + "</h3>" + (ed ? '<button type="button" class="closebtn" data-rdlg="role:' + esc(o.id) + '">Rename…</button>' : "") + "</div>" +
+      '<p class="muted" style="margin:2px 0 8px">' + (v.regular.length ? "Regular: " + v.regular.map(function(p){ return esc(p.name) + (p.days && p.days.length ? " (" + esc(shortDays(p.days)) + ")" : ""); }).join(", ") : "No regular staff.") + "</p>" +
+      '<div class="subhead">Relief, first choice first</div>' + list +
+      (ed ? '<div class="rrole-f">' + (cand.length ? '<select data-rrelief-add="' + esc(o.id) + '" aria-label="Add a relief option for ' + esc(o.name) + '"><option value="">Add a relief option…</option>' + cand.map(function(p){ return '<option value="' + esc(p.id) + '">' + esc(p.name) + " (" + esc(p.type === "relief" ? "relief" : roleOf(p.role)) + ")</option>"; }).join("") + "</select>" : "") +
+        '<label>With guests in, at least <select data-rguestmin="' + esc(o.id) + '">' + [0,1,2,3,4,5,6,7,8,9].map(function(n){ return '<option value="' + n + '"' + (n === (o.guestMinimum || 0) ? " selected" : "") + ">" + (n || "no minimum") + "</option>"; }).join("") + "</select></label></div>"
+        : o.guestMinimum ? '<p class="muted">With guests in, at least ' + o.guestMinimum + ".</p>" : "") + "</div>";
+  }).join("");
+  parts.push('<section class="panel block" id="roster-roles"><div class="panel-head"><h2>Roles and relief</h2>' + (ed ? '<button type="button" class="btn" data-rdlg="role:">Add a role…</button>' : "") + '</div><p class="muted" style="margin:-6px 0 6px">Each role has its regular staff and the people to call when it is short, in order. A relief option can be relief staff or someone from another role who can cover.</p>' +
+    (rolesHtml || '<p class="muted">No roles yet. Add a person and their role is added with them.</p>') + "</section>");
+
+  /* Staff */
+  parts.push('<section class="panel block" id="roster-staff"><div class="panel-head"><h2>Staff</h2>' + (ed ? '<button type="button" class="btn primary" data-rdlg="person:">Add a person…</button>' : "") + "</div>" +
+    (people.length ? '<div class="rec-list">' + people.map(function(p){
+      var bits = [p.type === "relief" ? "Relief" : roleOf(p.role) + (p.days && p.days.length ? ", " + shortDays(p.days) : ", no set days"), p.shift || ""].filter(Boolean).join(" · ");
+      return '<div class="card rperson"><div><h4>' + esc(p.name) + '</h4><div class="sub">' + esc(bits) + "</div>" + (p.avoidHolidays ? '<div class="meta-line">' + chip("Not on public holidays", "warn", "Working a public holiday is double time: the roster flags it") + "</div>" : "") + "</div>" + (ed ? '<button type="button" class="closebtn" data-rdlg="person:' + esc(p.id) + '">Edit…</button>' : "") + "</div>";
+    }).join("") + "</div>" : '<p class="muted">No one yet.</p>') + "</section>");
+
+  /* Public holidays and guest stays */
+  var hols = r.holidays.filter(function(x){ return x.date >= TODAY; }), past = r.holidays.length - hols.length;
+  var missing = Object.keys(C.holidayPresets).filter(function(k){ return C.holidayPresets[k].days.some(function(d){ return d[0] >= TODAY && !r.holidays.some(function(x){ return x.date === d[0]; }); }); });
+  var stays = r.guests.filter(function(g){ return g.to >= TODAY; });
+  parts.push('<div class="rtwo"><section class="panel block" id="roster-holidays"><div class="panel-head"><h2>Public holidays</h2>' + (ed ? '<button type="button" class="btn" data-rdlg="holiday:">Add…</button>' : "") + "</div>" +
+    (hols.length ? '<ul class="rlist">' + hols.map(function(x){ return '<li><span class="d">' + esc(nice(x.date)) + "</span><span>" + esc(x.name) + "</span>" + (ed ? rbtn("Remove", "remove_holiday", {date: x.date}, {title: "Remove " + x.name}) : "") + "</li>"; }).join("") + "</ul>" : '<p class="muted">None coming up.</p>') +
+    (past ? '<p class="muted" style="margin:8px 0 0">' + plural(past, "past holiday", "past holidays") + " not shown.</p>" : "") +
+    (ed && missing.length ? '<div class="addrow">' + missing.map(function(k){ return rbtn("Add " + C.holidayPresets[k].name, "add_holidays", {preset: k}); }).join("") + "</div>" : "") + "</section>" +
+    '<section class="panel block" id="roster-guests"><div class="panel-head"><h2>Guest stays</h2>' + (ed ? '<button type="button" class="btn" data-rdlg="guests:">Add…</button>' : "") + "</div>" +
+    (stays.length ? '<ul class="rlist">' + stays.map(function(g){ return '<li><span class="d">' + esc(nice(g.from)) + (g.to !== g.from ? " – " + esc(nice(g.to)) : "") + "</span><span>" + esc(g.label || "Guests") + "</span>" + (ed ? rbtn("Remove", "remove_guests", {stay: g.id}, {title: "Remove this stay"}) : "") + "</li>"; }).join("") + "</ul>" : '<p class="muted">None coming up. While guests are in, each role\'s guest minimum applies.</p>') + "</section></div>");
+
+  if (ed) parts.push('<p class="muted no-print rfoot">The roster is kept in this handover file, so it moves and is shared with it. ' + rbtn("Remove the roster…", "remove", {}, {cls: "danger", confirm: "Take the roster out of this handover, with its staff, holidays and changes? The change log records it, and yesterday's copy is in the backups."}) + "</p>");
+  w.innerHTML = parts.join("");
+}
+
+/* Make a change, save it, and say what happened */
+function rosterDo(op, args){
+  var res;
+  try { res = C.rosterChange(H, op, args, {date: TODAY}); }
+  catch (err){ return Promise.reject(err); }
+  return saveContent(res.h).then(function(ok){ if (ok) toast(res.message); return ok; });
+}
+function rosterRun(op, args){ rosterDo(op, args).catch(function(err){ toast(err.message); }); }
+
+/* One dialog for every roster form: kind:id, e.g. person:ranger, person: (new), day:ranger|2026-12-25 */
+function rf(label, input, hint, when){ return '<label class="cfield"' + (when ? ' data-when="' + when[0] + '" data-is="' + when[1] + '"' : "") + ">" + esc(label) + (hint ? "<small>" + esc(hint) + "</small>" : "") + input + "</label>"; }
+function rinput(k, v, type){ return '<input type="' + (type || "text") + '" id="rosterF-' + k + '" data-f="' + k + '" autocomplete="off" value="' + esc(v || "") + '">'; }
+function rselect(k, opts, v){ return '<select id="rosterF-' + k + '" data-f="' + k + '">' + opts.map(function(o){ return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; }
+function openRosterDlg(ref){
+  var r = C.roster(H); if (!r) return;
+  var i = ref.indexOf(":"), kind = ref.slice(0, i), id = ref.slice(i + 1), body = "", title = "", intro = "", del = null, submit;
+  var roleNames = r.roles.map(function(o){ return [o.id, o.name]; });
+  if (kind === "person"){
+    var p = r.staff.filter(function(x){ return x.id === id; })[0] || null, type = p ? p.type || "regular" : "regular";
+    title = p ? "Edit " + p.name : "Add a person";
+    intro = "Their first name, or what the household calls them. No phone numbers or pay.";
+    body = rf("Name", rinput("name", p && p.name)) +
+      rf("Kind", rselect("type", [["regular", "Regular: works set days"], ["relief", "Relief: on call, no set days"]], type)) +
+      rf("Role", '<input type="text" id="rosterF-role" data-f="role" list="rosterRoles" autocomplete="off" value="' + esc(p && p.role ? (r.roles.filter(function(o){ return o.id === p.role; })[0] || {}).name || "" : "") + '"><datalist id="rosterRoles">' + roleNames.map(function(o){ return '<option value="' + esc(o[1]) + '">'; }).join("") + "</datalist>", "e.g. Security, Housekeeping, Cook. A new name adds the role. Relief staff can leave it empty.") +
+      '<fieldset class="cfield rdays" data-when="type" data-is="regular"><legend>Usual days</legend>' + DAYS_ORDER.map(function(d){ return '<label class="switch"><input type="checkbox" data-f="days" data-v="' + d + '"' + (p && (p.days || []).indexOf(d) > -1 ? " checked" : "") + "> " + d.charAt(0).toUpperCase() + d.slice(1) + "</label>"; }).join("") + "</fieldset>" +
+      rf("Usual hours", rinput("shift", p && p.shift), "e.g. 6pm–6am") +
+      '<label class="cfield check"><input type="checkbox" id="rosterF-avoid_holidays" data-f="avoid_holidays"' + (p && p.avoidHolidays ? " checked" : "") + "> Flag it when they're rostered on a public holiday (double time)</label>" +
+      (!p && r.roles.length ? '<fieldset class="cfield rdays"><legend>Relief for</legend><small>Add them to these roles\' relief lists, at the end</small>' + roleNames.map(function(o){ return '<label class="switch"><input type="checkbox" data-f="relief_for" data-v="' + esc(o[0]) + '"> ' + esc(o[1]) + "</label>"; }).join("") + "</fieldset>" : "");
+    submit = function(v){ var a = {name: v.name, type: v.type, role: v.role, days: v.days || [], shift: v.shift, avoid_holidays: !!v.avoid_holidays}; if (p) a.person = p.id; else if ((v.relief_for || []).length) a.relief_for = v.relief_for; return ["save_person", a]; };
+    if (p) del = ["remove_person", {person: p.id}, "Take " + p.name + " off the roster? Their changes and their place on relief lists go too."];
+  } else if (kind === "role"){
+    var o = r.roles.filter(function(x){ return x.id === id; })[0] || null;
+    title = o ? "Rename " + o.name : "Add a role";
+    body = rf("Role", rinput("name", o && o.name), "e.g. Security");
+    submit = function(v){ return ["save_role", o ? {role: o.id, name: v.name} : {name: v.name}]; };
+    if (o) del = ["remove_role", {role: o.id}, "Take the " + o.name + " role off the roster?"];
+  } else if (kind === "holiday"){
+    title = "Add a public holiday";
+    body = rf("Date", rinput("date", "", "date")) + rf("Name", rinput("name", ""), "e.g. Christmas Day");
+    submit = function(v){ return ["add_holiday", {date: v.date, name: v.name}]; };
+  } else if (kind === "guests"){
+    title = "Add a guest stay"; intro = "While guests are in, each role's guest minimum applies.";
+    body = rf("Arriving", rinput("from", "", "date")) + rf("Leaving", rinput("to", "", "date")) + rf("Who", rinput("label", ""), "e.g. Family of 6");
+    submit = function(v){ return ["add_guests", {from: v.from, to: v.to, label: v.label}]; };
+  } else if (kind === "day"){
+    var bar = id.indexOf("|"), q = r.staff.filter(function(x){ return x.id === id.slice(0, bar); })[0], d = id.slice(bar + 1);
+    if (!q) return;
+    var st = C.rosterStatus(r, q, d), hol = r.holidays.filter(function(x){ return x.date === d; })[0];
+    title = q.name + ", " + nice(d, "long");
+    intro = (hol ? hol.name + ". " : "") + (st.on ? "On" + (st.shift ? ", " + st.shift : "") + (st.as ? ", as " + (r.roles.filter(function(x){ return x.id === st.as; })[0] || {name: st.as}).name : "") + "." : st.kind === "off" ? "Off: " + C.offLabel[st.reason].toLowerCase() + "." : "Not rostered.") + (st.base ? " It is one of their usual days." : "");
+    var choices = [["usual", st.base ? "Their usual day" : "Not working"]].concat(st.base ? [["off", "Take them off"]] : []).concat([["on", st.base ? "Change their hours or role" : "Put them on"]]);
+    var now = st.kind === "off" ? "off" : st.kind === "extra" ? "on" : "usual";
+    var others = r.staff.filter(function(x){ return x.id !== q.id && C.rosterStatus(r, x, d).on; });
+    body = rf("This day", rselect("mode", choices, now)) +
+      rf("Why", rselect("reason", C.offReasons.map(function(k){ return [k, C.offLabel[k]]; }), st.reason || (hol ? "holiday" : "leave")), "", ["mode", "off"]) +
+      rf("Working as", rselect("as", roleNames, st.as || q.role || (roleNames[0] || [""])[0]), "", ["mode", "on"]) +
+      rf("Hours", rinput("shift", st.shift || q.shift), "", ["mode", "on"]) +
+      (others.length ? rf("Instead of", rselect("instead_of", [["", "Nobody: an extra person"]].concat(others.map(function(x){ return [x.id, x.name]; })), ""), "They come off that day", ["mode", "on"]) : "");
+    submit = function(v){
+      if (v.mode === "off") return ["take_off", {person: q.id, date: d, reason: v.reason}];
+      if (v.mode === "on"){ var a = {person: q.id, date: d, as: v.as, shift: v.shift}; if (v.instead_of) a.instead_of = v.instead_of; return ["put_on", a]; }
+      return ["reset_day", {person: q.id, date: d}];
+    };
+  } else return;
+  RDLG = {submit: submit, del: del};
+  $("rosterDlgTitle").textContent = title;
+  $("rosterDlgIntro").textContent = intro; $("rosterDlgIntro").hidden = !intro;
+  $("rosterFields").innerHTML = body;
+  $("rosterDelete").hidden = !del;
+  $("rosterMsg").hidden = true;
+  fieldsShown($("rosterFields"));
+  $("rosterDlg").showModal();
+  var first = $("rosterFields").querySelector("input[type=text], input[type=date], select"); if (first) first.focus();
+}
+var DAYS_ORDER = ["mon","tue","wed","thu","fri","sat","sun"];
+$("rosterFields").addEventListener("change", function(){ fieldsShown($("rosterFields")); });
+$("rosterCancel").addEventListener("click", function(){ $("rosterDlg").close(); });
+$("rosterForm").addEventListener("submit", function(e){
+  e.preventDefault(); if (!RDLG) return;
+  var x = RDLG.submit(formValues($("rosterFields")));
+  rosterDo(x[0], x[1]).then(function(ok){ if (ok) $("rosterDlg").close(); }, function(err){ fieldError($("rosterFields"), "rosterF-", $("rosterMsg"), err); });
+});
+$("rosterDelete").addEventListener("click", function(){
+  if (!RDLG || !RDLG.del || !confirm(RDLG.del[2])) return;
+  rosterDo(RDLG.del[0], RDLG.del[1]).then(function(ok){ if (ok) $("rosterDlg").close(); }, function(err){ $("rosterMsg").textContent = err.message; $("rosterMsg").hidden = false; });
+});
+/* Clicks and choices in the roster view */
+function rosterClick(t){
+  var fx = t.closest("[data-rfix]");
+  if (fx){ var ij = fx.dataset.rfix.split(":"), f = RFLAGS[+ij[0]], x = f && f.fixes[+ij[1]]; if (x) rosterRun(x.op, x.args); return true; }
+  var op = t.closest("[data-rop]");
+  if (op){ if (op.dataset.rconfirm && !confirm(op.dataset.rconfirm)) return true; rosterRun(op.dataset.rop, JSON.parse(op.dataset.rargs || "{}")); return true; }
+  var dl = t.closest("[data-rdlg]"); if (dl){ openRosterDlg(dl.dataset.rdlg); return true; }
+  var cell = t.closest("[data-rcell]"); if (cell){ openRosterDlg("day:" + cell.dataset.rcell); return true; }
+  var wk = t.closest("[data-rweek]");
+  if (wk){ var n = +wk.dataset.rweek; RWEEK = n ? C.addDays(RWEEK, n) : C.weekStart(TODAY); renderRoster(); return true; }
+  if (t.closest("[data-rall]")){ RALL = !RALL; renderRoster(); return true; }
+  if (t.closest("[data-rcopy]")){
+    var who = $("rcopyWho").value, text = C.rosterText(H, RWEEK, who || null, H.title);
+    call("copy", {text: text}).then(function(){ toast(who ? "Copied: paste it into WhatsApp" : "Copied the week: paste it into WhatsApp"); });
+    return true;
+  }
+  if (t.closest("[data-rstart]")){ rosterDo("start", {}).then(function(ok){ if (ok) showView("roster"); }, function(err){ toast(err.message); }); return true; }
+  return false;
+}
+document.addEventListener("change", function(e){
+  var t = e.target;
+  if (t.dataset && t.dataset.rreliefAdd !== undefined){
+    if (!t.value) return;
+    var role = t.dataset.rreliefAdd, ids = C.roleView(H, role).relief.map(function(p){ return p.id; }).concat([t.value]);
+    rosterRun("set_relief", {role: role, relief: ids});
+  } else if (t.dataset && t.dataset.rguestmin !== undefined) rosterRun("set_guest_minimum", {role: t.dataset.rguestmin, count: +t.value});
+});
+
 function renderHandover(){
   var w = $("handoverWrap"), pl = H.plan, parts = [];
   if (!pl && !H.asks && !H.finalCheck && !H.signoff && !H.followUps && !H.history){ w.innerHTML = ""; return; }
@@ -1764,6 +2049,7 @@ document.addEventListener("click", function(e){
   var cmd = t.closest("[data-cmd]"); if (cmd){ closeShare(); command(cmd.dataset.cmd); return; }
   var chip = t.closest("[data-qa]"); if (chip){ var c = $(chip.dataset.qa); if (c){ reveal(c); c.scrollIntoView({block: "center"}); flash(c); } return; }
   var gv = t.closest("[data-go-view]"); if (gv){ showView(gv.dataset.goView); return; }
+  if (rosterClick(t)) return;
   var rf = t.closest("[data-rfilter]"); if (rf){ REC_FILTER = rf.dataset.rfilter; applyRecFilter(); return; }
   if (t.closest("[data-rclosed]")){ REC_CLOSED = !REC_CLOSED; applyRecFilter(); return; }
   var gf = t.closest("[data-gfilter]"); if (gf){ GUIDE_FILTER = gf.dataset.gfilter; renderGuides(); if ($("q").value.trim().length > 1) search($("q").value); return; }
