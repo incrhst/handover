@@ -111,7 +111,7 @@
         },
         {
           "id": "access-check",
-          "text": "**Run the access check** on every system in [Systems and documents](#handover-access). Each failure goes on the gaps list today."
+          "text": "**Run the access check** on every system in [Systems and access](#handover-access). Each failure goes on the gaps list today."
         }
       ]
     },
@@ -122,7 +122,7 @@
       "tasks": [
         { "id": "meet-stakeholders", "text": "**Meet Ravi, Joy and Andre** from [People](#handover-people)." },
         { "id": "first-expenses", "text": "**Submit Thursday's expense claims** using the step guide." },
-        { "id": "read-decisions", "text": "**Read the decisions and rules** in [Rules, decisions and risks](#handover-knowledge)." }
+        { "id": "read-decisions", "text": "**Read the rules and decisions** in [When this happens, decisions and risks](#handover-knowledge)." }
       ]
     },
     {
@@ -247,12 +247,12 @@
     },
     {
       "id": "handover-access",
-      "title": "Systems and documents",
+      "title": "Systems and access",
       "body": "| System | Used for | Credential kept in | Access from | Access check |\n|---|---|---|---|---|\n| Diary (Outlook) | Dana's work diary, with delegate access | Company single sign-on; no separate password | IT service desk, approved by Dana | Opens: pass; Can create: pass; Right level: pass |\n| Board portal | Board packs, minutes and the board calendar | Exec vault in the password manager, Board folder | TODO: confirm whether Joy or IT grants editor access | Opens: pass; Right level: pass |\n| Expenses tool | Submitting Dana's claims | Company single sign-on | Finance, Ravi Campbell's team | Opens: pass; Can create: pass |\n| Travel booking portal | Flights and hotels through Northstar Travel | Exec vault in the password manager, Travel folder | Northstar Travel account manager | Opens: pass; Can create: fail (Can see bookings but not create them since the agency changed licences) |\n\n### Documents\n\n| Document | Type | Where | Status |\n|---|---|---|---|\n| [Handover folder](https://drive.example.com/exec/handover-2026) | Folder |  | Final |\n| [One-page brief](https://drive.example.com/exec/handover-2026/brief) | One-page brief |  | Final |\n| [Principal profile](https://drive.example.com/exec/handover-2026/profile) | Principal profile |  | Final |\n| [Recording: preparing the board pack](https://drive.example.com/exec/handover-2026/board-pack-recording) | Recording |  | Final |\n| [Step guide: Thursday expense claims](https://drive.example.com/exec/handover-2026/expenses-guide) | Step guide |  | Final |\n| [Meeting request template for the chair](https://drive.example.com/exec/templates/chair-meeting-request) | Template |  | Final |\n| Personal contacts and travel documents list | Protected file | Locked drawer in Dana's office; Helen in HR holds the second key |  |\n| [Visa invitation letter](https://drive.example.com/exec/templates/visa-letter) | Other |  | Draft |"
     },
     {
       "id": "handover-knowledge",
-      "title": "Rules, decisions and risks",
+      "title": "When this happens, decisions and risks",
       "body": "### When this happens\n\n- If the chair's office calls, put them straight through to Dana, even in a meeting. (Board)\n- If a flight is cancelled while Dana is travelling, rebook the next flight in the same class first, then tell her. (Principal travelling)\n- If a meeting request mentions a journalist, decline politely and copy Communications.\n- If Dana can't be reached and something urgent arrives, call Ravi Campbell, then Joy Lindo. (Emergency plan)\n\n### Decisions\n\n| Date | Decision | Why |\n|---|---|---|\n| 2026-03-02 | Fridays after 15:00 stay meeting-free | Dana uses the time to plan the week ahead. |\n| 2026-06-10 | Board packs go out through the portal only, never by email | A pack was forwarded by mistake in May. |\n| 2026-09-21 | Dana holds the diary herself from 26 September to 2 October | No overlap, and nobody else has delegate access. |\n\n### Risks\n\n| Risk | Kind | Severity | When |\n|---|---|---|---|\n| Weekly expense claims miss Finance's Thursday cut-off | Recurring work | High | Every Thursday |\n| Board pack late or sent the wrong way | Occasional | High | Quarterly, the 7th of Mar, Jun, Sep and Dec |\n| AGM proxy forms not sent in time | Occasional | Medium | Every year, 15 May |\n| Only Priya knows how the chair likes meeting requests worded | Only one person knows | Medium |  |\n| Visa invitation letters for overseas guests | Occasional | Low | Rare |"
     },
     {

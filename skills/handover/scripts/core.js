@@ -1379,11 +1379,11 @@ function renderSections(h){
     (h.people || []).length ? tableMd(["Name", "Role", "Contact"], h.people.map(function(p){ return [p.name, p.roles.map(function(r){ return ROLE_NAME[r]; }).join(", "), p.contact]; })) : "",
     (h.stakeholders || []).length ? "### People to know\n\n" + tableMd(["Name", "Who they are", "When to involve them", "Contact"], h.stakeholders.map(function(s){ return [s.name, s.relationship, s.involve, s.contact]; })) : ""
   ]);
-  add("handover-access", "Systems and documents", [
+  add("handover-access", "Systems and access", [
     (h.systems || []).length ? tableMd(["System", "Used for", "Credential kept in", "Access from", "Access check"], h.systems.map(function(s){ return [s.name, s.purpose, s.credentialLocation, s.grantedBy, checksText(s.checks)]; })) : "",
     (h.documents || []).length ? "### Documents\n\n" + tableMd(["Document", "Type", "Where", "Status"], h.documents.map(function(d){ return [d.url ? "[" + cell(d.title) + "](" + d.url + ")" : d.title, DOC_TYPE[d.type] || "", d.location || "", cap(d.status)]; })) : ""
   ]);
-  add("handover-knowledge", "Rules, decisions and risks", [
+  add("handover-knowledge", "When this happens, decisions and risks", [
     (h.rules || []).filter(open).length ? "### When this happens\n\n" + h.rules.filter(open).map(function(r){ return "- " + cell(r.text) + (r.situation ? " (" + cell(r.situation) + ")" : ""); }).join("\n") : "",
     (h.decisions || []).filter(open).length ? "### Decisions\n\n" + tableMd(["Date", "Decision", "Why"], h.decisions.filter(open).map(function(d){ return [d.date, d.text, d.reason]; })) : "",
     (h.risks || []).filter(open).length ? "### Risks\n\n" + tableMd(["Risk", "Kind", "Severity", "When"], h.risks.filter(open).map(function(r){ var d = r.recurring && (h.recurring || []).filter(function(x){ return x.id === r.recurring; })[0]; return [r.text, {weekly: "Recurring work", occasional: "Occasional", spof: "Only one person knows"}[r.list], cap(r.severity), d ? cadence(d) : cap(r.evidence && r.evidence.cadence)]; })) : ""
