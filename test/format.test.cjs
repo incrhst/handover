@@ -278,6 +278,26 @@ test("Excel export has a sheet per kind, a header row and one row per item", () 
   assert.match(jobs, new RegExp('<autoFilter ref="A1:G' + (n + 1) + '"/>'));
 });
 
+test("a job description exports to Excel: an overview with the purpose, then a sheet per part with its cells and headings", () => {
+  const h = ea(), d = C.principalReport(h, "jd", {date: "2026-11-27"}), xl = unzipStored(C.docXlsx(d));
+  const names = [...xl["xl/workbook.xml"].matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(names, ["Overview"].concat(d.parts.map(p => p.title.slice(0, 31).trim()), ["Made with Handover"]));
+  const sheet = t => xl["xl/worksheets/sheet" + (names.indexOf(t) + 1) + ".xml"];
+  assert.ok(sheet("Overview").includes(">Purpose of the role<") && /&gt;|>Runs Dana Whitfield(&apos;|')s desk/.test(sheet("Overview")), "the purpose comes first");
+  assert.match(sheet("Overview"), /tabSelected="1"/); assert.doesNotMatch(sheet("About the role"), /tabSelected/);
+  const about = sheet("About the role");
+  assert.ok(about.includes(">Item<") && about.includes(">Detail<") && about.includes(">Reports to<") && about.includes(">Dana Whitfield<"), "blank headers get names, and cells are kept");
+  const diary = sheet("Diary and correspondence");
+  assert.ok(diary.includes(">Duty<") && diary.includes(">When<") && diary.includes(">Weekdays, 08:00<"));
+  const auth = sheet("Authority and limits");
+  assert.ok(auth.includes(">Heading<") && auth.includes(">Decides alone<") && auth.includes(">Approved by<"), "sub-headings become a column");
+  const n = d.parts.find(p => p.title === "Authority and limits").groups.reduce((a, g) => a + g.items.length, 0);
+  assert.match(auth, new RegExp('<autoFilter ref="A1:D' + (n + 1) + '"/>'));
+  const skills = sheet("Skills and experience the work");
+  assert.ok(skills && (skills.match(/<row /g) || []).length === 2 && !/>Item</.test(skills), "a block of text is one cell under the part's title");
+  assert.doesNotMatch(Object.values(xl).join(""), /\*\*/, "no Markdown left in cells");
+});
+
 test("every report and export says it was made with Handover, by Incrementic, and how to get it", () => {
   const h = ea(), site = "https://incrhst.github.io/handover/", dmg = "https://github.com/incrhst/handover/releases/latest/download/Handover.dmg", maker = "https://incrementic.com";
   const docs = [C.itemsDocument(h, {kinds: ["jobs"]}), C.principalReport(h, "jd", {date: "2026-09-01"}), C.principalReports(h, ["working", "needs"], {date: "2026-09-01"})];

@@ -130,7 +130,7 @@ Handover comes with an MCP server, so Claude can work with the handovers in your
 | `search` | Where something is written: the reference, answers, tasks, jobs and records |
 | `list_gaps` / `fill_gap` | What the handover still doesn't say, and filling it in |
 | `add_record`, `edit_item`, `close_item`, `reopen_item` | The same changes as **Add…**, **Edit…**, **Resolve…** and **Reopen** in the app |
-| `make_report` | A report for the principal or a job description, as Markdown, or saved as PDF, Word or HTML |
+| `make_report` | A report for the principal or a job description, as Markdown, or saved as PDF, Word, Excel or HTML |
 
 It runs on your Mac and makes no network requests. Claude's changes go into the handover file the way a second person's would on a shared folder: the open app picks them up within a few seconds, and merges them if you were changing something at the same time. Each change is in the change log as made by an AI assistant, and the records Claude adds or edits show as **AI draft** until you edit them yourself. Like the app, it refuses passwords, PINs, codes and card or bank numbers. Ticking jobs and tasks off stays with you, in the app.
 
