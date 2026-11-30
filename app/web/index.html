@@ -1093,6 +1093,7 @@ function importText(text, name){
   if (v.errors.length){ showErrors("This handover file has " + v.errors.length + " problem" + (v.errors.length === 1 ? "" : "s"), v.errors, name); return Promise.resolve(false); }
   var content = contentOnly(obj), body = JSON.stringify(content, null, 2);
   return call("adopt", {id: obj.id, title: obj.title, text: body, name: name || ""}).then(function(res){
+    call("init").then(function(r){ if (r && r.library) showLibrary(r.library); });
     BASE = body;
     var today = zoneParts(obj.timezone).date;
     var st = res && res.state ? normalise(res.state, today) : emptyState(today);
@@ -2431,8 +2432,15 @@ setInterval(window.handoverTick, 60000);
 document.addEventListener("visibilitychange", function(){ if (!document.hidden) window.handoverTick(); });
 
 /* ================= Boot ================= */
+/* The Switch button and the Settings row need two or more handovers. Only init replies carry the library,
+   so a switch or an import keeps the last list it was given, and an import asks again. */
+function showLibrary(lib){
+  $("switchRow").hidden = lib.length < 2;
+  $("switchBtn").hidden = !!KIT || !native || lib.length < 2;
+  if (lib.length > 1){ $("switchSel").innerHTML = '<option value="">Choose…</option>' + lib.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.title || x.id) + "</option>"; }).join(""); }
+}
 function boot(res){
-  var lib = (res && res.library) || [];
+  if (res && res.library) showLibrary(res.library);
   if (res && res.dataFolder) $("dataFolder").textContent = res.dataFolder;
   if (res && typeof res.loginItem === "boolean") $("loginItem").checked = res.loginItem;
   if (res && typeof res.autoUpdate === "boolean") $("autoUpdate").checked = res.autoUpdate;
@@ -2444,9 +2452,6 @@ function boot(res){
   if (res && typeof res.background === "boolean") $("nagBackground").checked = res.background;
   if (res && typeof res.todoSync === "boolean"){ TODO = res.todoSync; $("todoSync").checked = TODO; }
   if (res && res.version) $("appVersion").textContent = "Version " + res.version;
-  $("switchRow").hidden = lib.length < 2;
-  $("switchBtn").hidden = !!KIT || !native || lib.length < 2;
-  if (lib.length > 1){ $("switchSel").innerHTML = '<option value="">Choose…</option>' + lib.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.title || x.id) + "</option>"; }).join(""); }
   if (res && res.source){
     var obj; try { obj = parse(res.source); } catch(e){ showWelcome(); return; }
     var v = validate(obj); if (v.errors.length){ showErrors("The saved handover has problems", v.errors, ""); return; }
