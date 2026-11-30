@@ -1410,3 +1410,10 @@ test("reminders list: edits to a job rewrite its reminder once; gone jobs and co
   assert.ok(l.items.some(x => x.key.startsWith("van") && x.done), "a done one stays");
   assert.ok(quiet(round(h, S, "2026-11-27", l)));
 });
+
+test("a shared handover file comes with a note on how to open it", () => {
+  assert.equal(C.shareNote, "This is a handover file. To open it on a Mac, get the free Handover app: https://incrhst.github.io/handover/");
+  assert.equal(C.secretReason(C.shareNote), "", "the note is never mistaken for a secret");
+  const page = fs.readFileSync(path.join(root, "app/web/index.html"), "utf8");
+  for (const cmd of ["shareFile", "exportRecord"]) assert.match(page, new RegExp('case "' + cmd + '":[^\\n]*sendFile\\('), cmd + " offers the note");
+});
