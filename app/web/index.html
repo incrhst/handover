@@ -97,7 +97,12 @@ button{font:inherit}
 .searchbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
 .searchbox input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:8px 0}
 .searchbox kbd{flex:none;color:var(--ink-3)}
-.sidetoggle{display:none}
+.sidetoggle{display:inline-grid}
+@media (min-width: 861px){html.side-hidden .shell{grid-template-columns:minmax(0,1fr)}html.side-hidden .side{display:none}}
+.recent{display:flex;flex-direction:column;gap:2px;margin:0 0 22px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.recent button{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.recent button:hover,.recent button:focus-visible{background:var(--surface-2);outline:none}
+.recent button .muted{font-weight:400;font-size:13px;white-space:nowrap}
 .gapnote{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink-3);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 .gapnote::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--todo-dot);flex:none}
 .gapnote:hover{background:var(--todo-bg);color:var(--todo-ink)}
@@ -598,6 +603,7 @@ button.rcell:hover,button.rcell:focus-visible{background:var(--surface-2)}
     <div id="errors" class="errors" hidden></div>
     <h1>Take over a role, one step at a time.</h1>
     <p class="lede">Load a handover file to start. It becomes your first-month path, a daily list of what's due, and a reference you can search.</p>
+    <div id="library" hidden></div>
     <div class="drop" id="drop">
       <h2>Drop a .handover file here</h2>
       <p class="muted" style="margin:0">or choose one from your Mac</p>
@@ -613,7 +619,6 @@ button.rcell:hover,button.rcell:focus-visible{background:var(--surface-2)}
       <div class="s"><div class="k">2</div><h3>Run it in any AI chat</h3><p>Claude, ChatGPT or Gemini. At the end it writes the handover file.</p></div>
       <div class="s"><div class="k">3</div><h3>Save and load it</h3><p>Save the answer as <code>role.handover</code> and drop it here.</p></div>
     </div>
-    <div id="library" style="margin-top:22px" hidden></div>
     <!-- Settings moves in here while no handover is open (placeSettings) -->
     <footer class="no-print" id="welcomeFoot"></footer>
   </div>
@@ -627,8 +632,7 @@ button.rcell:hover,button.rcell:focus-visible{background:var(--surface-2)}
       <div class="side-head">
         <div class="side-title"><b id="sideTitle"></b><span id="sideSub"></span></div>
         <div class="side-acts">
-          <button class="iconbtn" id="switchBtn" type="button" aria-label="Switch handover" title="Switch handover" aria-haspopup="menu" aria-expanded="false" aria-controls="switchMenu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
-          <button class="iconbtn" id="closeBtn" type="button" data-cmd="close" aria-label="Close this handover" title="Close this handover (⇧⌘W)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <button class="iconbtn" id="switchBtn" type="button" aria-label="Switch or close this handover" title="Switch or close this handover" aria-haspopup="menu" aria-expanded="false" aria-controls="switchMenu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
         </div>
         <div class="menu" id="switchMenu" role="menu" aria-labelledby="switchBtn" hidden></div>
       </div>
@@ -934,10 +938,10 @@ function download(name, text, type){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
 var browser = {
-  init: function(){ var s = lsGet(), cur = s.last && s.items[s.last]; return {source: cur ? cur.text : null, state: cur ? cur.state : null, library: Object.keys(s.items).map(function(k){ return {id: k, title: s.items[k].title}; })}; },
-  adopt: function(p){ var s = lsGet(); var old = s.items[p.id]; s.items[p.id] = {text: p.text, title: p.title, state: old ? old.state : null}; s.last = p.id; lsSet(s); return {state: old ? old.state : null}; },
+  init: function(){ var s = lsGet(), cur = s.last && s.items[s.last]; return {source: cur ? cur.text : null, state: cur ? cur.state : null, library: Object.keys(s.items).map(function(k){ return {id: k, title: s.items[k].title, used: s.items[k].used ? String(s.items[k].used) : ""}; }).sort(function(a, b){ return (+b.used || 0) - (+a.used || 0) || String(a.title).localeCompare(String(b.title)); })}; },
+  adopt: function(p){ var s = lsGet(); var old = s.items[p.id]; s.items[p.id] = {text: p.text, title: p.title, state: old ? old.state : null, used: Date.now()}; s.last = p.id; lsSet(s); return {state: old ? old.state : null}; },
   saveState: function(p){ var s = lsGet(); if (s.items[p.id]){ s.items[p.id].state = p.state; lsSet(s); } return {ok: true}; },
-  switchTo: function(p){ var s = lsGet(); var it = s.items[p.id]; if (!it) return null; s.last = p.id; lsSet(s); return {source: it.text, state: it.state}; },
+  switchTo: function(p){ var s = lsGet(); var it = s.items[p.id]; if (!it) return null; it.used = Date.now(); s.last = p.id; lsSet(s); return {source: it.text, state: it.state}; },
   close: function(){ var s = lsGet(); delete s.last; lsSet(s); return {ok: true}; },
   saveAs: function(p){
     var data = p.content;
@@ -1347,8 +1351,23 @@ function applyView(){
   document.querySelectorAll(".sidelink[data-go-view]").forEach(function(b){ if (b.dataset.goView === VIEW) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
 }
 /* Below 860px the sidebar slides in over the page */
-function setSide(open){ document.documentElement.classList.toggle("side-open", open); $("sideScrim").hidden = !open; $("sideToggle").setAttribute("aria-expanded", String(open)); }
-$("sideToggle").addEventListener("click", function(){ setSide(!document.documentElement.classList.contains("side-open")); });
+var WIDE = window.matchMedia("(min-width: 861px)"), ROOT = document.documentElement;
+function syncSideToggle(){
+  var shown = WIDE.matches ? !ROOT.classList.contains("side-hidden") : ROOT.classList.contains("side-open");
+  $("sideToggle").setAttribute("aria-expanded", String(shown));
+  $("sideToggle").setAttribute("aria-label", shown ? "Hide the sidebar" : "Show the sidebar"); $("sideToggle").title = shown ? "Hide the sidebar" : "Show the sidebar";
+}
+function setSide(open){ ROOT.classList.toggle("side-open", open); $("sideScrim").hidden = !open; syncSideToggle(); }
+function toggleSidebar(){
+  if (!WIDE.matches) return setSide(!ROOT.classList.contains("side-open"));
+  var hide = !ROOT.classList.contains("side-hidden"); ROOT.classList.toggle("side-hidden", hide);
+  try { localStorage.setItem("handover-side-hidden", hide ? "1" : ""); } catch(e){}
+  syncSideToggle();
+}
+try { if (localStorage.getItem("handover-side-hidden")) ROOT.classList.add("side-hidden"); } catch(e){}
+(WIDE.addEventListener ? WIDE.addEventListener.bind(WIDE, "change") : WIDE.addListener.bind(WIDE))(function(){ setSide(false); });
+syncSideToggle();
+$("sideToggle").addEventListener("click", toggleSidebar);
 $("sideScrim").addEventListener("click", function(){ setSide(false); });
 
 /* ================= Rendering ================= */
@@ -1505,12 +1524,19 @@ function countGaps(){
     [a, b].forEach(function(x){ if (x){ x.hidden = !n; x.textContent = n; x.title = n + " to fill in"; } });
   });
 }
+/* "Opened today", "Opened 3 days ago": when a handover was last open on this Mac (or in this browser) */
+function usedAgo(ms){
+  var t = +ms; if (!t) return "";
+  var d = new Date(t), now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (days <= 0) return "Opened today"; if (days === 1) return "Opened yesterday"; if (days < 7) return "Opened " + days + " days ago";
+  return "Opened " + d.toLocaleDateString(undefined, {day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric"});
+}
 function renderLibrary(){
   call("init").then(function(res){
     var lib = (res && res.library) || [], el = $("library");
     if (!lib.length){ el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = '<h2 style="font-size:1.1rem;margin:0 0 8px">Your handovers</h2><div style="display:flex;gap:8px;flex-wrap:wrap">' + lib.map(function(x){ return '<button class="btn" type="button" data-switch="' + esc(x.id) + '">' + esc(x.title || x.id) + "</button>"; }).join("") + "</div>";
+    el.innerHTML = '<h2 style="font-size:1.1rem;margin:0 0 8px">Recent handovers</h2><div class="recent">' + lib.slice(0, 8).map(function(x){ return '<button type="button" data-switch="' + esc(x.id) + '"><span>' + esc(x.title || x.id) + '</span><span class="muted">' + esc(usedAgo(x.used)) + "</span></button>"; }).join("") + "</div>";
   });
 }
 
@@ -2505,8 +2531,9 @@ $("switchBtn").addEventListener("click", function(){
   if (!$("switchMenu").hidden) return setSwitch(false);
   call("init").then(function(res){
     var lib = (res && res.library) || [];
-    $("switchMenu").innerHTML = lib.map(function(x){ var cur = H && x.id === H.id; return '<button type="button" role="menuitem"' + (cur ? ' aria-current="true" disabled' : ' data-switch="' + esc(x.id) + '"') + ">" + esc(x.title || x.id) + (cur ? " <span class=\"muted\" style=\"font-weight:400\">open</span>" : "") + "</button>"; }).join("") +
-      '<hr><button type="button" role="menuitem" data-cmd="open">Open a handover file…</button>';
+    var key = function(k){ return native ? ' <span class="muted" style="font-weight:400">' + k + "</span>" : ""; };
+    $("switchMenu").innerHTML = lib.slice(0, 8).map(function(x){ var cur = H && x.id === H.id; return '<button type="button" role="menuitem"' + (cur ? ' aria-current="true" disabled' : ' data-switch="' + esc(x.id) + '"') + "><span>" + esc(x.title || x.id) + '</span><span class="muted" style="font-weight:400">' + (cur ? "Open now" : esc(usedAgo(x.used))) + "</span></button>"; }).join("") +
+      '<hr><button type="button" role="menuitem" data-cmd="open"><span>Open a handover file…</span>' + key("⌘O") + '</button><button type="button" role="menuitem" data-cmd="close"><span>Close this handover</span>' + key("⇧⌘W") + "</button>";
     setSwitch(true);
   });
 });
@@ -2566,6 +2593,7 @@ function command(c){
     case "exportProgress": var o = JSON.parse(JSON.stringify(H)); o.progress = progressOut(); return call("saveAs", {filename: H.id + "-with-progress.handover", content: JSON.stringify(o, null, 2) + "\n", mime: "application/json", title: "Export with my progress"}).then(function(r){ if (r && r.path) toast("Saved " + r.path.split("/").pop()); });
     case "print": clearSearch(); document.querySelectorAll("details.ref").forEach(function(d){ d.open = true; }); return call("print");
     case "settings": return openSettings();
+    case "toggleSidebar": return H && !$("app").hidden ? toggleSidebar() : null;
     case "find": return jumpToSearch();
     case "ask": return jumpToSearch();
     case "reveal": return call("reveal");
@@ -2594,6 +2622,7 @@ function command(c){
   }
 }
 window.handoverCommand = command;
+window.handoverSwitch = function(id){ if (!H || H.id !== id) switchTo(id); };
 
 /* Share & export: every way to save, print or pass on the handover, in one dialog */
 function openShare(){ var d = $("shareDlg"); if (!d.open) d.showModal(); }
@@ -2784,7 +2813,7 @@ document.addEventListener("visibilitychange", function(){ if (!document.hidden) 
    so a switch or an import keeps the last list it was given, and an import asks again. */
 function showLibrary(lib){
   $("switchRow").hidden = lib.length < 2;
-  $("switchBtn").hidden = !!KIT || !native || lib.length < 2;
+  $("switchBtn").hidden = !!KIT;
   if (lib.length > 1){ $("switchSel").innerHTML = '<option value="">Choose…</option>' + lib.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.title || x.id) + "</option>"; }).join(""); }
 }
 /* Claude Desktop: offer to add the extension the app carries, or to bring an older one up to date.

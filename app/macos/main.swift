@@ -42,8 +42,13 @@ final class Store {
     }
     var last: String? {
         get { defaults.string(forKey: "lastHandover") }
-        set { defaults.set(newValue, forKey: "lastHandover") }
+        set {
+            defaults.set(newValue, forKey: "lastHandover")
+            // When each handover was last open on this Mac, for the recent lists (this Mac only, not in the shared folder)
+            if let id = newValue { var m = used; m[id] = Date().timeIntervalSince1970 * 1000; defaults.set(m, forKey: "handoverUsed") }
+        }
     }
+    var used: [String: Double] { defaults.dictionary(forKey: "handoverUsed") as? [String: Double] ?? [:] }
     /// Whose progress this Mac keeps: the account's short name, so two people sharing a folder keep their own ticks.
     var reader: String {
         if let r = defaults.string(forKey: "reader"), validID(r) { return r }
@@ -140,13 +145,19 @@ final class Store {
         }
     }
 
+    /// The handovers in the data folder, most recently open on this Mac first, then by title.
+    /// "used" is milliseconds since 1970 as a string, or "" if never opened here.
     func library() -> [[String: String]] {
         let files = (try? FileManager.default.contentsOfDirectory(at: dir("handovers"), includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "handover" }.compactMap { u in
+        let when = used
+        return files.filter { $0.pathExtension == "handover" }.compactMap { u -> [String: String]? in
             let id = u.deletingPathExtension().lastPathComponent
             guard validID(id), let d = try? Data(contentsOf: u), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
-            return ["id": id, "title": (o["title"] as? String) ?? id]
-        }.sorted { $0["title"]! < $1["title"]! }
+            return ["id": id, "title": (o["title"] as? String) ?? id, "used": when[id].map { String(Int64($0)) } ?? ""]
+        }.sorted { a, b in
+            let x = Double(a["used"]!) ?? 0, y = Double(b["used"]!) ?? 0
+            return x != y ? x > y : a["title"]!.localizedCaseInsensitiveCompare(b["title"]!) == .orderedAscending
+        }
     }
     /// Once a day: copy handovers/ and progress/ into backups/<date>/, keeping the newest 30.
     func backupIfNeeded() {
@@ -194,7 +205,7 @@ final class Store {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate, NSMenuDelegate {
     let store = Store()
     let updater = Updater()
     let reminders = Reminders()
@@ -570,6 +581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         ])
         submenu("File", [
             item("Open Handover File…", #selector(openFileMenu), "o", target: self),
+            recentMenuItem(),
             item("Open the Example", #selector(openSample), target: self),
             item("Close Handover", #selector(closeHandover), "w", [.command, .shift], target: self),
             .separator(),
@@ -592,6 +604,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Find…", #selector(find), "f", target: self),
         ])
         submenu("View", [
+            item("Show or Hide Sidebar", #selector(toggleSidebar), "s", [.command, .control], target: self),
+            .separator(),
             item("Actual Size", #selector(zoomReset), "0", target: self),
             item("Zoom In", #selector(zoomIn), "+", target: self),
             item("Zoom Out", #selector(zoomOut), "-", target: self),
@@ -620,6 +634,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
     @objc func openSample() { showWindow(); importFile(webDir.appendingPathComponent("ea-no-overlap.handover")) }
     @objc func closeHandover() { command("close") }
+    @objc func toggleSidebar() { command("toggleSidebar") }
+
+    /// File › Open Recent: the handovers in the data folder, most recently open on this Mac first, built each time it opens.
+    func recentMenuItem() -> NSMenuItem {
+        let top = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
+        let m = NSMenu(title: "Open Recent"); m.delegate = self; top.submenu = m
+        return top
+    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu.title == "Open Recent" else { return }
+        menu.removeAllItems()
+        let lib = store.library()
+        if lib.isEmpty { let none = NSMenuItem(title: "No Handovers Yet", action: nil, keyEquivalent: ""); none.isEnabled = false; menu.addItem(none); return }
+        for h in lib.prefix(12) {
+            let i = NSMenuItem(title: h["title"]!, action: #selector(openRecent(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = h["id"]!
+            menu.addItem(i)
+        }
+    }
+    @objc func openRecent(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        showWindow(); callJS("handoverSwitch", [id])
+    }
     @objc func exportToday() { command("exportToday") }
     @objc func shareFile() { command("shareFile") }
     @objc func exportProgress() { command("exportProgress") }
