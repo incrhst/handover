@@ -759,6 +759,7 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
         <div class="xopts"><div class="fmt" role="radiogroup" aria-label="Format">
           <label><input type="radio" name="reportFmt" value="pdf" checked> PDF</label>
           <label><input type="radio" name="reportFmt" value="docx"> Word</label>
+          <label><input type="radio" name="reportFmt" value="xlsx"> Excel</label>
           <label><input type="radio" name="reportFmt" value="md"> Markdown</label>
         </div></div>
       </div>
@@ -2010,6 +2011,7 @@ $("reportForm").addEventListener("submit", function(e){
   var out = {
     pdf: {content: C.docPdf(doc, {timezone: H.timezone}), mime: "application/pdf"},
     docx: {base64: C.base64(C.docDocx(doc)), mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+    xlsx: {base64: C.base64(C.docXlsx(doc)), mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
     md: {content: C.docMarkdown(doc), mime: "text/markdown"}
   }[fmt];
   $("reportDlg").close();

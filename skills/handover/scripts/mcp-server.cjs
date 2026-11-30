@@ -230,8 +230,8 @@ const tools = [
     inputSchema: { type: "object", properties: { handover: HANDOVER } },
     run(a) { return gapsOf(load(pick(a.handover))); } },
   { name: "make_report", title: "Report for the principal", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    description: "A short report for the principal, worked out from the file and leaving out anything they may not see: " + C.reports.map(r => r.key + " (" + r.title + ")").join(", ") + ". Several kinds make one combined document. Returns Markdown; with save_to it also saves a PDF, Word, Markdown or HTML file.",
-    inputSchema: { type: "object", properties: { handover: HANDOVER, kinds: { type: "array", items: { type: "string", enum: REPORT_KINDS }, description: "Default [\"jd\"]" }, title: { type: "string" }, since: { type: "string", description: "YYYY-MM-DD: what's been finished since this date" }, save_to: { type: "string", description: "An absolute path ending in .pdf, .docx, .md or .html. Won't overwrite a file." } } },
+    description: "A short report for the principal, worked out from the file and leaving out anything they may not see: " + C.reports.map(r => r.key + " (" + r.title + ")").join(", ") + ". Several kinds make one combined document. Returns Markdown; with save_to it also saves a PDF, Word, Excel, Markdown or HTML file.",
+    inputSchema: { type: "object", properties: { handover: HANDOVER, kinds: { type: "array", items: { type: "string", enum: REPORT_KINDS }, description: "Default [\"jd\"]" }, title: { type: "string" }, since: { type: "string", description: "YYYY-MM-DD: what's been finished since this date" }, save_to: { type: "string", description: "An absolute path ending in .pdf, .docx, .xlsx, .md or .html. Won't overwrite a file." } } },
     run(a) {
       const h = load(pick(a.handover)), kinds = a.kinds && a.kinds.length ? a.kinds : ["jd"];
       if (kinds.some(k => REPORT_KINDS.indexOf(k) < 0)) throw new Error("kinds are " + REPORT_KINDS.join(", "));
@@ -240,9 +240,9 @@ const tools = [
       if (!a.save_to) return md;
       const out = expand(a.save_to), ext = path.extname(out).slice(1).toLowerCase();
       if (!path.isAbsolute(out)) throw new Error("save_to must be an absolute path.");
-      if (["pdf", "docx", "md", "html"].indexOf(ext) < 0) throw new Error("save_to ends in .pdf, .docx, .md or .html");
+      if (["pdf", "docx", "xlsx", "md", "html"].indexOf(ext) < 0) throw new Error("save_to ends in .pdf, .docx, .xlsx, .md or .html");
       if (fs.existsSync(out)) throw new Error(out + " already exists. Choose another name.");
-      const body = { pdf: () => C.docPdf(doc, { timezone: h.timezone }), docx: () => Buffer.from(C.docDocx(doc)), md: () => md, html: () => C.docHtml(doc) }[ext]();
+      const body = { pdf: () => C.docPdf(doc, { timezone: h.timezone }), docx: () => Buffer.from(C.docDocx(doc)), xlsx: () => Buffer.from(C.docXlsx(doc)), md: () => md, html: () => C.docHtml(doc) }[ext]();
       fs.writeFileSync(out, body);
       return "Saved " + out + "\n\n" + md;
     } },

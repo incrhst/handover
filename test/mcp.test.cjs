@@ -204,6 +204,9 @@ test("make_report returns Markdown, and saves a file without overwriting one", (
   assert.ok(!tool(dir, "make_report", { kinds: ["working", "needs"], save_to: out }).error);
   assert.ok(fs.statSync(out).size > 100);
   assert.ok(tool(dir, "make_report", { save_to: out }).error, "won't overwrite");
+  const xlsx = path.join(dir, "jd.xlsx");
+  assert.ok(!tool(dir, "make_report", { kinds: ["jd"], save_to: xlsx }).error);
+  assert.equal(fs.readFileSync(xlsx).subarray(0, 2).toString(), "PK", "an Excel file is a zip");
   assert.ok(tool(dir, "make_report", { save_to: "relative.md" }).error);
   assert.ok(tool(dir, "make_report", { kinds: ["nope"] }).error);
 });

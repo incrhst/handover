@@ -2648,20 +2648,49 @@ function cellText(v){ return String(v === undefined || v === null ? "" : v).spli
 function docXlsx(doc){
   function col(n){ var s = ""; n++; while (n){ var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
   function cellXml(ref, v, st){ return '<c r="' + ref + '" t="inlineStr"' + (st ? ' s="' + st + '"' : "") + '><is><t xml:space="preserve">' + xmlEsc(v) + "</t></is></c>"; }
-  var used = {}, sheets = doc.parts.map(function(pt, i){
-    var name = pt.title.replace(/[\[\]:*?\/\\]/g, " ").slice(0, 31), n = 2; while (used[name.toLowerCase()]) name = name.slice(0, 28) + " " + n++; used[name.toLowerCase()] = true;
+  var used = {}, report = doc.style === "report";
+  function sheetName(title){ var name = String(title || "Sheet").replace(/[\[\]:*?\/\\]/g, " ").slice(0, 31).trim() || "Sheet", n = 2; while (used[name.toLowerCase()]) name = name.slice(0, 28) + " " + n++; used[name.toLowerCase()] = true; return name; }
+  /* A report (a job description, or a report for the principal) opens with a sheet of its title, summary and purpose */
+  var overview = null;
+  if (report){
+    var ov = [[plainText(doc.title), 1], [plainText(doc.subtitle || ""), 2]], ch = !!doc.chapters;
+    var figs = function(F){ if ((F || []).length) ov.push([F.map(function(f){ return f.value + " " + f.label; }).join(" · "), 2]); };
+    if (ch){ figs(doc.figures); if (doc.introLabel) ov.push(["", 0], [doc.introLabel, 1]); (doc.intro || []).forEach(function(s){ ov.push([plainText(s), 2]); }); }
+    docChapters(doc).forEach(function(c, ci){
+      if (ch) ov.push(["", 0], ["Part " + (ci + 1) + ": " + c.title, 1]);
+      if (ch) figs(c.figures);
+      if (c.intro.length){ ov.push(["", 0]); if (c.introLabel) ov.push([c.introLabel, 1]); c.intro.forEach(function(s){ ov.push([plainText(s), 2]); }); }
+    });
+    overview = {name: sheetName("Overview"), rows: ov};
+  }
+  /* A report item's row: its title, then its cells; a block of text becomes one cell */
+  function reportRow(it){ return it.block ? [[plainText(it.title), blocksText(it.body || "")].filter(Boolean).join("\n")] : [plainText(it.title)].concat((it.cells || []).map(cellText)); }
+  var sheets = doc.parts.map(function(pt, i){
+    var name = sheetName(pt.title);
     var head = pt.columns || ["Item"], rows = [];
-    pt.groups.forEach(function(g){ g.items.forEach(function(it){ rows.push(it.row && it.row.length ? it.row.map(cellText) : [plainText(it.title)]); }); });
+    if (report){
+      /* Sub-headings (like "Decides alone") become a first column, so the sheet can be filtered by them */
+      var grouped = pt.groups.some(function(g){ return g.title; }), noted = pt.groups.some(function(g){ return g.items.some(function(it){ return it.note; }); });
+      var blocks = pt.groups.every(function(g){ return g.items.every(function(it){ return it.block; }); });
+      var core = blocks ? [pt.title] : (head.length ? head : ["Item"]).map(function(hd, c){ return hd || (c ? "Detail" : "Item"); });
+      head = (grouped ? ["Heading"] : []).concat(core, noted ? ["Note"] : []);
+      pt.groups.forEach(function(g){ g.items.forEach(function(it){
+        var r = reportRow(it).slice(0, core.length); while (r.length < core.length) r.push("");
+        rows.push((grouped ? [plainText(g.title)] : []).concat(r, noted ? [cellText(it.note)] : []));
+      }); });
+    } else pt.groups.forEach(function(g){ g.items.forEach(function(it){ rows.push(it.row && it.row.length ? it.row.map(cellText) : [plainText(it.title)]); }); });
     var widths = head.map(function(hd, c){ var w = hd.length; rows.forEach(function(r){ String(r[c] || "").split("\n").forEach(function(l){ w = Math.max(w, l.length); }); }); return Math.min(Math.max(w + 2, 10), 60); });
     var last = col(head.length - 1) + (rows.length + 1);
     var xml = XML_HEAD + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-      '<sheetViews><sheetView workbookViewId="0"' + (i === 0 ? ' tabSelected="1"' : "") + '><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<sheetViews><sheetView workbookViewId="0"' + (i === 0 && !overview ? ' tabSelected="1"' : "") + '><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
       "<cols>" + widths.map(function(w, c){ return '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + "</cols><sheetData>" +
       '<row r="1">' + head.map(function(hd, c){ return cellXml(col(c) + "1", hd, 1); }).join("") + "</row>" +
       rows.map(function(r, ri){ return '<row r="' + (ri + 2) + '">' + head.map(function(hd, c){ return cellXml(col(c) + (ri + 2), r[c] || "", 2); }).join("") + "</row>"; }).join("") +
       '</sheetData><autoFilter ref="A1:' + last + '"/></worksheet>';
     return {name: name, xml: xml};
   });
+  if (overview) sheets.unshift({name: overview.name, xml: XML_HEAD + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews><cols><col min="1" max="1" width="100" customWidth="1"/></cols><sheetData>' +
+    overview.rows.map(function(r, i){ return '<row r="' + (i + 1) + '">' + (r[0] ? cellXml("A" + (i + 1), r[0], r[1]) : "") + "</row>"; }).join("") + "</sheetData></worksheet>"});
   /* A last sheet: made with Handover, how to get it, and the links as HYPERLINK formulas so they can be clicked */
   var about = APP_AD.title, k = 2; while (used[about.toLowerCase()]) about = APP_AD.title + " " + k++;
   var aboutRows = [cellXml("A1", APP_AD.title, 1)].concat(APP_AD.lines.map(function(s, i){ return cellXml("A" + (i + 2), plainText(s), 2); }));
