@@ -785,6 +785,9 @@ test("combined reports: several reports as parts of one document", () => {
   assert.throws(() => C.principalReports(h, ["working", "gossip"], o), /No report called gossip/);
   // The skill's command takes several kinds
   const out = execFileSync(process.execPath, [path.join(root, "skills/handover/scripts/handover.cjs"), "report", path.join(root, "site/examples/ea-no-overlap.handover"), "--kind", "working,needs", "--title", "Friday update"]).toString();
+  const xlsxOut = path.join(require("os").tmpdir(), "handover-jd-" + process.pid + ".xlsx");
+  execFileSync(process.execPath, [path.join(root, "skills/handover/scripts/handover.cjs"), "report", path.join(root, "site/examples/ea-no-overlap.handover"), xlsxOut], {stdio: "ignore"});
+  assert.ok(unzipStored(fs.readFileSync(xlsxOut))["xl/workbook.xml"].includes('<sheet name="Overview"'), "the CLI saves a job description as Excel"); fs.unlinkSync(xlsxOut);
   assert.match(out, /^# Friday update[\s\S]*## Part 2: What needs you/);
 });
 
