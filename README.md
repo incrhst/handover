@@ -113,7 +113,7 @@ It includes a validator and schedule preview: `node scripts/handover.cjs check r
 
 Handover comes with an MCP server, so Claude can work with the handovers in your data folder. You can ask what's due today, ask where something is written down, or have it fill the gaps as you talk it through.
 
-- **Claude Desktop:** download **[Handover.mcpb](https://github.com/incrhst/handover/releases/latest/download/Handover.mcpb)** and double-click it, or drag it onto **Settings › Extensions**. Leave **Data folder** empty to use the folder chosen in the app.
+- **Claude Desktop:** download **[Handover.mcpb](https://github.com/incrhst/handover/releases/latest/download/Handover.mcpb)** and double-click it, or drag it onto **Settings › Extensions**. Leave **Data folder** empty to use the folder chosen in the app. The Mac app also offers this from its sidebar when Claude Desktop is installed, and again when a new version comes out.
 - **Claude Code**, or any other MCP client that runs a command: after `npx skills add incrhst/handover`, add the server from the folder the skill went into. For the default install into the project, that is:
 
   ```bash

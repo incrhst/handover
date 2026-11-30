@@ -30,6 +30,9 @@ cp app/web/index.html app/web/core.js "$APP/Contents/Resources/web/"
 cp site/examples/sample.handover "$APP/Contents/Resources/web/sample.handover"
 cp site/examples/ea-no-overlap.handover "$APP/Contents/Resources/web/ea-no-overlap.handover"
 cp site/prompt.md "$APP/Contents/Resources/web/prompt.md"
+# The Claude Desktop extension of the same version, so the app can offer to add or update it
+scripts/build-mcpb.sh "$VERSION" >/dev/null
+cp dist/Handover.mcpb "$APP/Contents/Resources/Handover.mcpb"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" -e "s/__BUNDLE_ID__/$BUNDLE_ID/" app/macos/Info.plist > "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 # The launch agent that keeps reminding while the app is quit (registered by the app with SMAppService)
