@@ -113,7 +113,14 @@ footer{padding:56px 0 64px;color:var(--ink-3);font-size:14.5px}
 h3.part{font-size:1.25rem;letter-spacing:-.01em;margin:44px 0 6px}
 /* Copy a command */
 .cmd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface-2);border-radius:12px;padding:8px 8px 8px 16px;margin:10px 0}
-.cmd code{flex:1 1 auto;background:none;padding:0;font-size:15px;color:var(--ink);white-space:nowrap;overflow-wrap:normal}
+.cmd code{flex:1 1 auto;min-width:0;overflow-x:auto;background:none;padding:0;font-size:15px;color:var(--ink);white-space:nowrap;overflow-wrap:normal}
+/* MCP install options */
+.mcp{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.mcp-row{border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.mcp-row p{flex:1 1 320px;margin:0;color:var(--ink-2);font-size:15.5px}
+.mcp-row p>b:first-child{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:2px}
+.mcp-row b.in{color:var(--ink)}
+.mcp-row .cmd{flex:1 1 100%;min-width:0;margin:0}
 /* How the pieces fit together */
 .stage{background:var(--hero);color:var(--hero-ink);border-radius:24px;padding:40px 32px 36px;margin:28px 0 14px;--dim:color-mix(in srgb,var(--hero-ink) 28%,transparent)}
 .stage-k{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--hero-ink-2);margin:0 0 4px}
@@ -336,7 +343,7 @@ h3.part{font-size:1.25rem;letter-spacing:-.01em;margin:44px 0 6px}
     <div class="wrap">
       <h2>Let your AI agent do the writing</h2>
       <p class="sub">The <b>handover</b> skill teaches Claude Code and other coding agents the format. Install it once and ask in plain words: "turn my notes into a handover", "what's missing from this handover?", "is payroll on the right day?"</p>
-      <div class="cmd"><code id="skillCmd">npx skills add incrhst/handover</code><button class="btn small" id="copySkill" type="button" aria-label="Copy the install command">Copy</button></div>
+      <div class="cmd"><code id="skillCmd">npx skills add incrhst/handover</code><button class="btn small" data-copy="skillCmd" type="button" aria-label="Copy the install command">Copy</button></div>
 
       <div class="stage-wrap" id="pieces">
         <div class="stage">
@@ -384,7 +391,19 @@ h3.part{font-size:1.25rem;letter-spacing:-.01em;margin:44px 0 6px}
           <li><button type="button" data-step="4" aria-pressed="false"><b>Open it</b><span>The Mac app turns the file into a guided first month, today's list and reminders.</span></button></li>
         </ol>
       </div>
-      <p style="margin:14px 0 0;color:var(--ink-2);font-size:15.5px">The MCP server runs on your Mac and makes no network requests. Ticking jobs off stays with you, in the app. <a href="https://github.com/incrhst/handover#use-it-with-claude-mcp">Set it up in Claude Desktop or Claude Code</a>.</p>
+      <h3 class="part" id="mcp">Add the MCP server</h3>
+      <p class="sub" style="margin-bottom:16px">It runs on your Mac and makes no network requests. Ticking jobs off stays with you, in the app.</p>
+      <div class="mcp">
+        <div class="mcp-row">
+          <p><b>Claude Desktop</b>Download the extension and double-click it, or drag it onto <b class="in">Settings › Extensions</b>. Leave <b class="in">Data folder</b> empty to use the folder chosen in the app.</p>
+          <a class="btn small" href="https://github.com/incrhst/handover/releases/latest/download/Handover.mcpb">Download Handover.mcpb</a>
+        </div>
+        <div class="mcp-row">
+          <p><b>Claude Code</b>After installing the skill, run this in the same project folder. It needs Node 16 or later.</p>
+          <div class="cmd"><code id="mcpCmd">claude mcp add handover -- node "$PWD/.agents/skills/handover/scripts/mcp-server.cjs"</code><button class="btn small" data-copy="mcpCmd" type="button" aria-label="Copy the Claude Code command">Copy</button></div>
+        </div>
+      </div>
+      <p style="margin:10px 0 0;color:var(--ink-3);font-size:15px">Another MCP client? <a href="https://github.com/incrhst/handover#use-it-with-claude-mcp">See the setup notes</a>.</p>
 
       <div class="features" style="margin-top:22px">
         <div class="feature"><h3>Interview and write</h3><p>It asks the outgoing person about the role, one question at a time, then writes a complete file.</p></div>
@@ -432,11 +451,13 @@ node scripts/handover.cjs strip role.handover new.handover --profile newcomer</p
 <script>
 var toast = document.getElementById("toast");
 function say(m){ toast.textContent = m; toast.classList.add("show"); setTimeout(function(){ toast.classList.remove("show"); }, 2600); }
-document.getElementById("copySkill").addEventListener("click", function(){
-  var cmd = document.getElementById("skillCmd").textContent;
-  navigator.clipboard.writeText(cmd).then(function(){ say("Copied. Paste it into your terminal."); }, function(){
-    var r = document.createRange(); r.selectNodeContents(document.getElementById("skillCmd"));
-    var s = getSelection(); s.removeAllRanges(); s.addRange(r); say("Press ⌘C to copy.");
+document.querySelectorAll("[data-copy]").forEach(function(b){
+  b.addEventListener("click", function(){
+    var code = document.getElementById(b.dataset.copy);
+    navigator.clipboard.writeText(code.textContent).then(function(){ say("Copied. Paste it into your terminal."); }, function(){
+      var r = document.createRange(); r.selectNodeContents(code);
+      var s = getSelection(); s.removeAllRanges(); s.addRange(r); say("Press ⌘C to copy.");
+    });
   });
 });
 /* How the pieces fit together: each step lights some pieces and wires; it plays on its own until someone picks a step */
