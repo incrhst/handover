@@ -13,6 +13,7 @@
   --green:#1f6b47; --purple:#5b3f8c; --orange:#a5481a; --red:#a1281d; --red-soft:#fbe9e7;
   --todo-bg:#fff3d6; --todo-ink:#6b4500; --todo-line:#d9b25a; --todo-dot:#d69a1f;
   --mark:#ffe58a; --warn-bg:#fdeceb; --warn-ink:#7c241c;
+  --c-do:#5b3f8c; --c-look:#1d6a86; --c-track:#59636f;
   --radius:14px; --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05);
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -26,6 +27,7 @@
     --green:#7fcaa2; --purple:#c3aef0; --orange:#f0a074; --red:#f2a49b; --red-soft:#3a1c1a;
     --todo-bg:#3a2e12; --todo-ink:#f3d58a; --todo-line:#6b5420; --todo-dot:#e3b04b;
     --mark:#6b5a12; --warn-bg:#3a1c1a; --warn-ink:#f2b3ab; --shadow:none;
+    --c-do:#c3aef0; --c-look:#86c6e0; --c-track:#aab4c0;
   }
 }
 *{box-sizing:border-box}
@@ -52,40 +54,117 @@ button{font:inherit}
 .iconbtn{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--ink-2);cursor:pointer;flex:none}
 .iconbtn:hover,.iconbtn[aria-expanded="true"]{background:var(--surface-2);color:var(--ink)}
 
-/* Top bar: the sections on the left; a status, two quiet controls and the one primary action on the right.
-   The handover's title isn't repeated here: the banner under the bar already says it. */
+/* The app: a sidebar of views on the left, one view at a time on the right. The sidebar lists every part of the
+   handover with a count, so what's there can be seen at a glance; Overview shows each part as a tile. */
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:12px 10px;background:var(--surface-2);border-right:1px solid var(--line)}
+.side-head{position:relative;display:flex;align-items:flex-start;gap:4px;padding:2px 2px 12px 8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.side-title{flex:1;min-width:0;display:flex;flex-direction:column;padding-top:4px}
+.side-title b{font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
+.side-title span{font-size:12.5px;color:var(--ink-3)}
+.side-acts{display:flex;flex:none}
+.side-acts .iconbtn{width:32px;height:32px;color:var(--ink-3)}
+.side-acts .iconbtn:hover{background:var(--surface);color:var(--ink)}
+.side-head .menu{top:calc(100% - 6px);left:0;right:auto}
+.sidenav{display:flex;flex-direction:column;gap:1px}
+.sidenav .grp{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:14px 10px 4px}
+.sidelink{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink-2);font:inherit;font-size:14px;font-weight:500;text-align:left;text-decoration:none;cursor:pointer}
+.sidelink:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.sidelink[aria-current="page"]{background:var(--surface);color:var(--ink);font-weight:650;box-shadow:0 0 0 1px var(--line)}
+.sidelink .ico{display:inline-grid;place-items:center;width:18px;flex:none;color:var(--ink-3)}
+.sidelink.g-do .ico,.tile.g-do .k .ico{color:var(--c-do)}
+.sidelink.g-look .ico,.tile.g-look .k .ico{color:var(--c-look)}
+.sidelink.g-track .ico,.tile.g-track .k .ico{color:var(--c-track)}
+.sidelink .cnt{margin-left:auto;font-size:12px;font-weight:650;color:var(--ink-3)}
+.sidelink .cnt.bad{color:var(--red)}
+.side-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+.content{min-width:0}
+.view{padding-top:24px;padding-bottom:40px}
+#v-overview{padding-top:0}
+
+/* Top bar: search, always in reach, and the gaps still to fill */
 .topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.topbar .wrap{display:flex;align-items:center;gap:8px 12px;min-height:56px;padding-top:8px;padding-bottom:8px}
-.topnav{display:flex;gap:0;flex:1 1 auto;min-width:0;margin-left:-8px}
-.topnav a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 8px;border-radius:8px;color:var(--ink-3);text-decoration:none;font-weight:500;font-size:14px;white-space:nowrap}
-.topnav a:hover{background:var(--surface-2);color:var(--ink)}
-.topacts{display:flex;align-items:center;justify-content:flex-end;gap:0;flex:none;margin-left:auto}
-.topacts .btn.primary{margin-left:6px;min-height:36px;padding:0 13px;font-size:13.5px}
-.topacts .iconbtn{width:36px;height:36px;color:var(--ink-3)}
-.gapnote{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--ink-3);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.topbar .wrap{display:flex;align-items:center;gap:10px;min-height:58px;padding-top:9px;padding-bottom:9px}
+.searchbox{flex:1;max-width:620px;display:flex;align-items:center;gap:9px;min-height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-3)}
+.searchbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.searchbox input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:8px 0}
+.searchbox kbd{flex:none;color:var(--ink-3)}
+.sidetoggle{display:none}
+.gapnote{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink-3);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 .gapnote::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--todo-dot);flex:none}
 .gapnote:hover{background:var(--todo-bg);color:var(--todo-ink)}
-.more{position:relative}
 .menu{position:absolute;right:0;top:calc(100% + 6px);min-width:230px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);z-index:30}
-.menu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;min-height:40px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;text-align:left;cursor:pointer;white-space:nowrap}
+.menu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;min-height:38px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;text-align:left;cursor:pointer;white-space:nowrap}
 .menu button:hover,.menu button:focus-visible{background:var(--surface-2);outline:none}
-.menu kbd{background:transparent;padding:0;color:var(--ink-3);font-size:12px}
-html:not(.is-native) .menu kbd{display:none}
-/* The bar stays one row while everything fits (fitBar() measures it). First "N gaps to fill"
-   shortens to "N gaps"; only when that isn't enough do the sections drop to a second row
-   that scrolls sideways, under the controls. */
-html.bar-tight .gapnote .gx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-html.bar-stacked{scroll-padding-top:108px}
-html.bar-stacked .topbar .wrap{flex-wrap:wrap;row-gap:0;padding-bottom:2px}
-html.bar-stacked .topacts{order:-1;width:100%}
-html.bar-stacked .topacts .gapnote{margin:0 auto 0 -8px}
-html.bar-stacked .topnav{order:1;width:100%;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
-html.bar-stacked .topnav::-webkit-scrollbar{display:none}
+.menu button[aria-current="true"]{color:var(--ink-3);cursor:default}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+
+/* Overview: one tile for each part of the handover */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px;margin-top:18px}
+.tile{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;box-shadow:var(--shadow);min-height:104px}
+.tile:hover,.tile:focus-visible{border-color:var(--accent)}
+.tile .k{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--ink-3)}
+.tile .k .ico{color:var(--ink-3);display:inline-grid}
+.tile .v{font-size:1.35rem;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.tile .s{font-size:13px;color:var(--ink-3);line-height:1.35}
+.tile .s.bad{color:var(--red);font-weight:650}
+.tile-grp{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);margin:10px 0 -2px}
+#overviewWrap .qchips{justify-content:flex-start;margin-top:20px}
+#overviewWrap .qchips::before{content:"Common questions";width:100%;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+#overviewWrap .qchips:empty{display:none}
+
+/* Guides: every document, grouped by what kind it is, with the tasks and jobs that use it */
+.gfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.fchip{font:inherit;font-size:13px;font-weight:650;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer}
+.fchip:hover{border-color:var(--ink-3)}
+.fchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.fchip .c{font-weight:500;color:inherit;opacity:.7;margin-left:4px}
+.glist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.gitem{display:flex;gap:12px;align-items:flex-start;padding:13px 16px;border-top:1px solid var(--line)}
+.gitem:first-child{border-top:0}
+.gitem.closed{background:var(--bg);color:var(--ink-3)}
+.gitem > .gi{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--c-look) 12%,transparent);color:var(--c-look)}
+.gitem .gm{flex:1;min-width:0}
+.gitem .gt{font-weight:700;font-size:15px;color:var(--ink);text-decoration:none;cursor:pointer}
+.gitem .gt:hover{color:var(--accent);text-decoration:underline}
+.gitem .sub{font-size:13.5px;color:var(--ink-3)}
+.gitem .usedby{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:4px;color:var(--ink-3)}
+.gitem .usedby a{text-decoration:none}
+.gitem .usedby a:hover{text-decoration:underline}
+.gsub{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);margin:18px 0 8px}
+.gsub:first-of-type{margin-top:0}
+
+/* Open items: one list with filters in place of an accordion per kind */
+.recgrp + .recgrp{margin-top:6px}
+.recgrp > .subhead:first-child{margin-top:4px}
+#records:not(.show-closed) .card.closed{display:none}
+body.searching #records .card.closed{display:block}
+.empty-filter{color:var(--ink-3);font-size:14.5px}
+#records .subhead{font-size:16px;font-weight:750;letter-spacing:0;text-transform:none;color:var(--ink);margin:22px 0 8px}
+#records .subhead .count{background:none;padding:0;font-size:13px;font-weight:600;color:var(--ink-3)}
+#records .card{position:relative;padding-right:112px}
+#records .card .closebtn[data-close],#records .card .closebtn[data-reopen]{position:absolute;top:12px;right:14px;margin:0;color:var(--ink);border-radius:8px;padding:4px 12px;font-size:13px}
+.fcheck{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink-3);cursor:pointer}
+.fcheck input{accent-color:var(--ink);margin:0}
+.fcheck .c{font-weight:500}
+@media (max-width:600px){#records .card{padding-right:16px}#records .card .closebtn[data-close],#records .card .closebtn[data-reopen]{position:static;margin-left:auto;padding:2px 10px}}
+
+/* Edit… and Calendar show on the row you point at; the main action (tick, Resolve…) always shows */
+@media (hover:hover){
+  .hov,[data-hov]{opacity:0;transition:opacity .12s}
+  :is(.card,.duty,.checklist li,.gitem):is(:hover,:focus-within) :is(.hov,[data-hov]){opacity:1}
+}
+
+@media (max-width: 860px){
+  .shell{display:block}
+  .side{position:fixed;inset:0 auto 0 0;width:270px;z-index:45;transform:translateX(-102%);transition:transform .2s ease;box-shadow:0 0 40px rgba(0,0,0,.2)}
+  html.side-open .side{transform:none}
+  .side-scrim{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.3)}
+  .sidetoggle{display:inline-grid}
+}
 @media (max-width: 420px){
   .gapnote .gx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-}
-@media (max-width: 360px){
-  .topacts .btn.primary{margin-left:2px;padding:0 10px}
+  .searchbox kbd{display:none}
 }
 .share-body h3{margin:10px 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .share-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
@@ -130,22 +209,22 @@ dialog.dlg.wide{width:min(980px,calc(100vw - 32px))}
 @media (max-width:720px){.rep{grid-template-columns:1fr}.rep iframe{height:50vh}}
 
 /* Hero */
-.hero{background:var(--hero);color:var(--hero-ink);padding:44px 0 92px}
+.hero{background:var(--hero);color:var(--hero-ink);padding:30px 0 28px}
 .eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--hero-ink-2)}
-.hero h1{font-size:clamp(2rem,5vw,3rem);font-weight:800;line-height:1.05;letter-spacing:-.03em;margin:.6rem 0 .8rem;max-width:780px}
-.hero .lede{font-size:1.12rem;color:var(--hero-ink-2);max-width:680px}
+.hero h1{font-size:clamp(1.7rem,3.6vw,2.3rem);font-weight:800;line-height:1.1;letter-spacing:-.03em;margin:.4rem 0 .6rem;max-width:780px}
+.hero .lede{font-size:1rem;color:var(--hero-ink-2);max-width:720px}
 .hero .lede p{margin:0 0 .6rem}
 .hero .lede a{color:var(--hero-ink)}
-.hero-progress{margin:1rem 0 0;font-weight:650;font-size:15px}
-.hero .meta{font-size:13.5px;color:var(--hero-ink-2);margin-top:.3rem}
-.hero.short{padding-bottom:56px}
+.hero .meta{font-size:13px;color:var(--hero-ink-2);margin-top:.3rem}
+.hero-facts{margin-top:12px!important;line-height:1.9}
+.hero .chip{background:color-mix(in srgb,var(--hero-ink) 16%,transparent);color:var(--hero-ink)}
 
 /* Panels */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px 28px;box-shadow:var(--shadow)}
 .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .panel-head h2{font-size:1.5rem;font-weight:800;margin:0}
 .xbtn{margin-left:auto}
-.lift{margin-top:-56px;position:relative}
+.lift{position:relative}
 section.block{margin-top:22px}
 
 /* Today */
@@ -212,24 +291,24 @@ section.block{margin-top:22px}
 .group-progress{font-size:14px;color:var(--ink-3);font-weight:600;margin-left:10px;letter-spacing:0}
 
 /* Ask */
-.ask{padding:64px 0 16px;text-align:center}
-.ask h2{font-size:clamp(1.8rem,4.2vw,2.7rem);font-weight:800;letter-spacing:-.03em;margin:0 0 18px}
 .askbox{display:flex;align-items:center;gap:12px;max-width:720px;margin:0 auto;background:var(--surface);border:2px solid var(--accent);border-radius:16px;padding:0 18px;min-height:62px}
 .askbox svg{color:var(--accent);flex:none}
 .askbox input{border:0;outline:0;flex:1;min-width:0;font:inherit;font-size:19px;background:transparent;color:var(--ink);padding:14px 0}
 .askbox:focus-within{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent)}
-.qinfo{min-height:24px;margin:10px 0 0;font-size:14px;color:var(--ink-3)}
+.qinfo{margin:12px auto 0;font-size:14px;color:var(--ink-3)}
+.qinfo:empty{display:none}
 .qinfo button{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:4px 6px;font-size:14px}
 .qchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.qchip{font-size:14px}
 .qchip{font-size:14px;font-weight:650;min-height:44px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .qchip:hover{border-color:var(--ink-3)}
 body.searching .qchips{display:none}
-.qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:26px;text-align:left}
-.qa{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px 24px;display:flex;flex-direction:column}
+.qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;text-align:left}
+.qa{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column}
 .qa.gap{background:var(--todo-bg);border:1px dashed var(--todo-line)}
 .qa .tag{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--green)}
 .qa .tag.t1{color:var(--purple)} .qa .tag.t2{color:var(--orange)}
-.qa h3{font-size:1.15rem;font-weight:800;margin:6px 0}
+.qa h3{font-size:1.05rem;font-weight:800;margin:6px 0}
 .qa .a{color:var(--ink-2);margin-bottom:10px}
 .qa .a p{margin:0 0 .4rem}
 .qa .more{margin-top:auto;font-weight:700;font-size:14px;text-decoration:none}
@@ -237,7 +316,7 @@ body.searching .qchips{display:none}
 @keyframes flash{0%,100%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 0 5px var(--todo-line)}}
 
 /* Reference */
-.shelf-wrap{padding:40px 0 8px;text-align:left}
+.shelf-wrap{padding:14px 0 0;text-align:left}
 .shelf-wrap h2{font-size:1.5rem;font-weight:800;margin:0 0 4px}
 .shelf{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
 .shelf a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px}
@@ -408,7 +487,13 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
   table.stack td:not(:first-child)::before{content:attr(data-label) ": ";font-size:12px;font-weight:700;color:var(--ink-3)}
 }
 @media print{
-  .topbar,.no-print,.toast,.ask .askbox,.qchips,.qinfo,.questions,.stage-nav,#stepper,.banner{display:none!important}
+  .topbar,.side,.side-scrim,.no-print,.toast,.qchips,.qinfo,.questions,.stage-nav,#stepper,.banner,.tiles,.gfilter,#guidesWrap,#settingsView{display:none!important}
+  .shell{display:block}
+  .view[hidden]{display:block!important}
+  .view{padding:0 0 18px}
+  .hov,[data-hov]{opacity:1}
+  #records .card.closed{display:block}
+  #records .recgrp{display:block!important}
   body{background:#fff;color:#000}
   .hero{background:#fff;color:#000;padding:0 0 12px}
   .hero .lede,.eyebrow,.hero .meta{color:#333}
@@ -419,7 +504,7 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
   details.ref > summary::after{display:none}
 }
 /* Transition kit: read-only, no app or editing controls */
-.is-kit [data-edit],.is-kit [data-add],.is-kit [data-close],.is-kit [data-reopen],.is-kit [data-export],.is-kit .addrow,.is-kit #gaps,.is-kit #moreWrap,.is-kit [data-cmd="close"],.is-kit [data-cmd="report"]{display:none!important}
+.is-kit [data-edit],.is-kit [data-add],.is-kit [data-close],.is-kit [data-reopen],.is-kit [data-export],.is-kit .addrow,.is-kit #gaps,.is-kit #switchBtn,.is-kit [data-cmd="close"],.is-kit [data-cmd="report"]{display:none!important}
 .is-kit #main .todo{cursor:auto}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.step-bar i,.toast{transition:none}.flash{animation:none}}
 </style>
@@ -453,55 +538,71 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
   </div>
 </div>
 
-<!-- Dashboard -->
+<!-- Dashboard: a sidebar of views, one view on screen at a time -->
 <div id="app" hidden>
   <div class="banner" id="warnBanner" hidden></div>
-  <header class="topbar">
-    <div class="wrap">
-      <nav class="topnav" id="topnav" aria-label="Sections"></nav>
-      <div class="topacts">
-        <button class="gapnote" id="gaps" type="button" title="Fill in the parts that are still missing" hidden></button>
-        <button class="iconbtn" id="searchJump" type="button" aria-label="Search" title="Search this handover (/)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-        <div class="more" id="moreWrap">
-          <button class="iconbtn" id="moreBtn" type="button" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
-          <div class="menu" id="moreMenu" role="menu" aria-labelledby="moreBtn" hidden>
-            <button type="button" role="menuitem" data-cmd="report" id="reportBtn" hidden>Report…</button>
-            <button type="button" role="menuitem" data-cmd="close">Close this handover <kbd>⇧⌘W</kbd></button>
+  <div class="shell">
+    <aside class="side no-print" id="side" aria-label="This handover">
+      <div class="side-head">
+        <div class="side-title"><b id="sideTitle"></b><span id="sideSub"></span></div>
+        <div class="side-acts">
+          <button class="iconbtn" id="switchBtn" type="button" aria-label="Switch handover" title="Switch handover" aria-haspopup="menu" aria-expanded="false" aria-controls="switchMenu" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+          <button class="iconbtn" id="closeBtn" type="button" data-cmd="close" aria-label="Close this handover" title="Close this handover (⇧⌘W)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="menu" id="switchMenu" role="menu" aria-labelledby="switchBtn" hidden></div>
+      </div>
+      <nav class="sidenav" id="sidenav" aria-label="Sections"></nav>
+      <div class="side-foot">
+        <button class="sidelink" type="button" data-cmd="share" id="shareBtn" aria-haspopup="dialog"><span class="ico" data-icon="share"></span>Share and export…</button>
+        <button class="sidelink" type="button" data-cmd="report" id="reportBtn" hidden><span class="ico" data-icon="report"></span><span id="reportBtnLabel">Report…</span></button>
+        <button class="sidelink" type="button" data-go-view="settings"><span class="ico" data-icon="settings"></span>Settings</button>
+      </div>
+    </aside>
+    <div class="side-scrim no-print" id="sideScrim" hidden></div>
+    <div class="content">
+      <header class="topbar">
+        <div class="wrap">
+          <button class="iconbtn sidetoggle" id="sideToggle" type="button" aria-label="Show sections" aria-controls="side" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+          <label class="searchbox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr">Search this handover</span>
+            <input id="q" type="search" placeholder="Search guides, people, rules and everything else" autocomplete="off">
+            <kbd aria-hidden="true">/</kbd>
+          </label>
+          <button class="gapnote" id="gaps" type="button" title="Fill in the parts that are still missing" hidden></button>
+        </div>
+      </header>
+      <div class="wrap qinfo" id="qinfo" aria-live="polite"></div>
+
+      <main id="main">
+        <div class="view" data-view="overview" id="v-overview" hidden>
+          <section class="hero" id="hero"></section>
+          <div class="wrap" id="overviewWrap">
+            <div class="qchips" id="qchips"></div>
+            <div class="tiles" id="tiles"></div>
           </div>
         </div>
-        <button class="btn primary" type="button" data-cmd="share" id="shareBtn" aria-haspopup="dialog">Share &amp; export…</button>
-      </div>
-    </div>
-  </header>
-
-  <main id="main">
-    <section class="hero" id="hero"></section>
-    <div class="wrap" id="todayWrap"></div>
-    <div class="wrap" id="pathWrap"></div>
-    <div class="wrap" id="roleWrap"></div>
-    <div class="wrap" id="peopleWrap"></div>
-    <div class="wrap" id="decideWrap"></div>
-    <div class="wrap" id="recordsWrap"></div>
-    <div class="wrap" id="handoverWrap"></div>
-
-    <section class="ask" id="ask">
-      <div class="wrap">
-        <h2>What do you need to know?</h2>
-        <label class="askbox">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <span class="sr">Search this handover</span>
-          <input id="q" type="search" placeholder="Search everything in this handover" autocomplete="off">
-        </label>
-        <div class="qinfo" id="qinfo" aria-live="polite"></div>
-        <div class="qchips" id="qchips"></div>
-        <div class="qa-grid" id="qaGrid"></div>
-        <div class="shelf-wrap" id="refWrap">
-          <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h2>Everything else</h2><button class="btn no-print xbtn" type="button" data-export="sections,questions" title="Export the reference sections and questions as PDF, Word or Excel">Export…</button></div>
-          <p class="muted" style="margin:0">The full reference, one section at a time.</p>
-          <nav class="shelf" id="shelf" aria-label="Reference sections"></nav>
-          <div id="refs"></div>
-        </div>
-        <section class="questions" id="questions">
+        <div class="wrap view" data-view="today" id="todayWrap" hidden></div>
+        <div class="wrap view" data-view="path" id="pathWrap" hidden></div>
+        <div class="wrap view" data-view="jobs" id="jobsWrap" hidden></div>
+        <div class="wrap view" data-view="guides" id="guidesWrap" hidden></div>
+        <div class="wrap view" data-view="people" id="peopleWrap" hidden></div>
+        <div class="wrap view" data-view="decide" id="decideWrap" hidden></div>
+        <div class="wrap view" data-view="rules" id="rulesWrap" hidden></div>
+        <div class="wrap view" data-view="systems" id="systemsWrap" hidden></div>
+        <div class="wrap view" data-view="role" id="roleWrap" hidden></div>
+        <div class="wrap view" data-view="reference" id="ask" hidden>
+          <section class="panel block" id="refPanel">
+            <div class="panel-head"><h2>Reference</h2><button class="btn no-print xbtn" type="button" data-export="sections,questions" title="Export the reference sections and questions as PDF, Word or Excel">Export…</button></div>
+            <div id="qaHead" class="subhead">Questions people ask</div>
+            <div class="qa-grid" id="qaGrid"></div>
+            <div class="shelf-wrap" id="refWrap">
+              <div class="subhead">Everything else, one section at a time</div>
+              <nav class="shelf" id="shelf" aria-label="Reference sections"></nav>
+              <div id="refs"></div>
+            </div>
+          </section>
+          <section class="questions" id="questions">
           <div class="l">
             <h2>Didn't find it?</h2>
             <p id="notesLede">Write it down. Your notes are saved as you type and included when you export with your progress.</p>
@@ -515,11 +616,13 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
             </div>
           </div>
         </section>
-      </div>
-    </section>
+        </div>
+        <div class="wrap view" data-view="open" id="recordsWrap" hidden></div>
+        <div class="wrap view" data-view="handover" id="handoverWrap" hidden></div>
 
-    <footer class="no-print">
+    <footer class="no-print view" data-view="settings" id="settingsView" hidden>
       <div class="wrap">
+        <div class="panel-head"><h2>Settings</h2></div>
         <details class="small">
           <summary>How this works</summary>
           <ul>
@@ -566,7 +669,9 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
         <p>Handover format <span id="fmtVersion"></span> · <a href="https://incrhst.github.io/handover/">About the format</a></p>
       </div>
     </footer>
-  </main>
+      </main>
+    </div>
+  </div>
 </div>
 
 <dialog class="dlg" id="exportDlg" aria-labelledby="exportDlgTitle">
@@ -600,14 +705,14 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
 
 <dialog class="dlg" id="closeDlg" aria-labelledby="closeDlgTitle">
   <form method="dialog" id="closeForm">
-    <header><h2 id="closeDlgTitle">Close this item</h2><p id="closeWhat"></p></header>
+    <header><h2 id="closeDlgTitle">Resolve this item</h2><p id="closeWhat"></p></header>
     <div class="dlg-body">
-      <div class="chow" id="closeHow" role="radiogroup" aria-label="How it was closed"></div>
+      <div class="chow" id="closeHow" role="radiogroup" aria-label="How it was resolved"></div>
       <label class="cfield" id="closeFixRow">Where the answer is <small style="font-weight:400;color:var(--ink-3)">(optional: a link, a document or who has it, never a password)</small><input type="text" id="closeFix" autocomplete="off"></label>
-      <label class="cfield">Closed by <select id="closeBy"></select></label>
+      <label class="cfield">Resolved by <select id="closeBy"></select></label>
       <p id="closeMsg" hidden></p>
     </div>
-    <footer><button class="btn" type="button" id="closeCancel">Cancel</button><button class="btn primary" type="submit" id="closeGo">Close item</button></footer>
+    <footer><button class="btn" type="button" id="closeCancel">Cancel</button><button class="btn primary" type="submit" id="closeGo">Resolve</button></footer>
   </form>
 </dialog>
 
@@ -962,7 +1067,7 @@ window.handoverReminder = function(action, id, key){
     if (!S.recurring[key]){ S.recurring[key] = new Date().toISOString(); save(); rerenderKeepSearch(); }
     return toast("Done: " + plain(r.text));
   }
-  var t = $("today"); if (t) t.scrollIntoView({block: "start"});
+  if ($("today")) showView("today");
 };
 function progressOut(){ return {updated: S.updated || new Date().toISOString(), firstSeen: S.firstSeen, tasks: S.tasks, recurring: S.recurring, notes: S.notes || ""}; }
 
@@ -1024,8 +1129,114 @@ function placeSettings(){
 function openSettings(){
   var box = $("settings");
   box.open = true;
-  box.scrollIntoView({block: "start"});
+  if (H && !$("app").hidden) showView("settings"); else box.scrollIntoView({block: "start"});
 }
+
+/* ================= Views: the sidebar, the Overview tiles and one view at a time ================= */
+var ICONS = {
+  overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  today: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M16 3v4M8 3v4M3.5 10h17M8.5 15l2 2 4-4"/>',
+  path: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  jobs: '<path d="M4 12V9.5A3.5 3.5 0 0 1 7.5 6H20l-3-3M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H4l3 3"/>',
+  guides: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5M8 7h8M8 11h6"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
+  decide: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+  rules: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  systems: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16.5 6.5l3 3M14 9l2 2"/>',
+  role: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  reference: '<path d="M6.5 3H18a1 1 0 0 1 1 1v17l-6.5-4L6 21V4a1 1 0 0 1 .5-1z"/>',
+  open: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.2"/>',
+  handover: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+  share: '<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  report: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+};
+function icon(k){ return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || "") + "</svg>"; }
+document.querySelectorAll(".side-foot [data-icon]").forEach(function(el){ el.innerHTML = icon(el.dataset.icon); });
+/* Each group has one quiet hue, on its icons only: Do, Look up and Track can be told apart at a glance */
+var VIEWS = [
+  ["", "", [["overview", "Overview"]]],
+  ["Do", "do", [["today", "Today"], ["path", "First weeks"], ["jobs", "Regular jobs"]]],
+  ["Look up", "look", [["guides", "Guides"], ["people", "People"], ["decide", "Who decides"], ["rules", "When this happens"], ["systems", "Systems and access"], ["role", "About the role"], ["reference", "Reference"]]],
+  ["Track", "track", [["open", "Open items"], ["handover", "Handover plan"]]]
+];
+var VIEW_WRAP = {overview: "v-overview", today: "todayWrap", path: "pathWrap", jobs: "jobsWrap", guides: "guidesWrap", people: "peopleWrap", decide: "decideWrap", rules: "rulesWrap", systems: "systemsWrap", role: "roleWrap", reference: "ask", open: "recordsWrap", handover: "handoverWrap", settings: "settingsView"};
+function hasView(v){
+  if (v === "overview" || v === "settings") return true;
+  if (v === "reference") return !!((H.questions || []).length || visibleSections().length);
+  var w = $(VIEW_WRAP[v]); return !!(w && w.innerHTML.trim());
+}
+function plural(n, one, many){ return n + " " + (n === 1 ? one : many); }
+/* What the sidebar counts and the tiles say, worked out from the file and the ticks */
+function viewFacts(){
+  var f = {}, att = attention(TODAY), p = H.path || [];
+  if ((H.recurring || []).length){
+    var sc = schedule(TODAY), od = sc.overdue.length;
+    var todo = od + sc.due.filter(function(o){ return !isDone(o.r.id, o.date); }).length + underWay(sc, TODAY).filter(function(o){ return !isDone(o.r.id, o.date); }).length;
+    f.today = {cnt: od ? od + " late" : todo || "", bad: !!od, v: todo ? todo + " to do" : "All done", s: od ? plural(od, "job", "jobs") + " overdue" : att.length ? plural(att.length, "thing needs", "things need") + " attention" : "Nothing overdue", sbad: !!od};
+  } else f.today = {cnt: att.length || "", v: att.length ? plural(att.length, "thing", "things") : "Nothing", s: "Needs attention"};
+  if (p.length){ var t = 0, d = 0; p.forEach(function(st){ var x = stats(st); t += x.n; d += x.d; }); f.path = {cnt: d + "/" + t, v: d + " of " + t + " done", s: d === t ? "All done" : "Now: " + p[currentStage()].title}; }
+  var jn = (H.recurring || []).length, an = (H.asNeeded || []).length;
+  f.jobs = {cnt: jn + an, v: plural(jn + an, "job", "jobs"), s: an ? an + " done as needed" : "Each on its schedule"};
+  var docs = (H.documents || []).filter(open_), kinds = Object.keys(DOCPLURAL).filter(function(k){ return docs.some(function(x){ return (x.type || "other") === k; }); });
+  f.guides = {cnt: docs.length || "", v: docs.length ? plural(docs.length, "guide", "guides") : "None yet", s: docs.length ? kinds.slice(0, 3).map(function(k){ return DOCPLURAL[k].toLowerCase(); }).join(", ").replace(/^./, function(c){ return c.toUpperCase(); }) : "Add the guides for doing the work"};
+  var pn = (H.people || []).length + (H.stakeholders || []).length;
+  f.people = {cnt: pn, v: plural(pn, "person", "people"), s: "Who to ask, and when"};
+  var cards = ((H.decide && H.decide.cards) || []).filter(open_);
+  f.decide = {cnt: cards.length, v: plural(cards.length, "kind of decision", "kinds of decision"), s: H.decide && H.decide.confirmed ? "Confirmed by " + who("principal") : "Not confirmed yet"};
+  var ru = (H.rules || []).filter(open_);
+  f.rules = {cnt: ru.length, v: plural(ru.length, "rule", "rules"), s: "What to do when it happens"};
+  var sy = (H.systems || []).filter(open_), fails = 0;
+  sy.forEach(function(x){ var c = x.checks || {}; ["opens","create","level"].forEach(function(k){ if (c[k] && c[k].result === "fail") fails++; }); });
+  f.systems = {cnt: sy.length, v: plural(sy.length, "system", "systems"), s: fails ? plural(fails, "access check", "access checks") + " failed" : "Logins and who grants them", sbad: !!fails};
+  f.role = {v: H.role ? "Described" : "Not described yet", s: "Purpose, hours and skills"};
+  var secs = visibleSections().length, qn = (H.questions || []).length;
+  f.reference = {cnt: secs || "", v: secs ? plural(secs, "section", "sections") : plural(qn, "question", "questions"), s: secs && qn ? plural(qn, "question", "questions") + " answered" : "Search it all from the top"};
+  var oi = (H.inProgress || []).concat(H.gaps || [], H.risks || []).filter(open_).length, blocks = (H.gaps || []).filter(function(g){ return open_(g) && g.blocks; }).length;
+  f.open = {cnt: oi || "", bad: !!blocks, v: oi + " open", s: blocks ? plural(blocks, "gap blocks", "gaps block") + " work" : "In progress, gaps and risks", sbad: !!blocks};
+  var steps = (H.plan && H.plan.steps) || [], so = steps.filter(function(x){ return x.status === "open"; }).length;
+  if (steps.length){ var g = C.gates(H), next = Object.keys(g).map(function(k){ return g[k]; }).filter(function(x){ return x.steps && !x.met; })[0]; f.handover = {cnt: so || "", v: plural(so, "step", "steps") + " open", s: next ? next.title + ": " + next.left + " left" : "Every stage met"}; }
+  else f.handover = {v: "The plan", s: "Dates, final check and sign-off"};
+  return f;
+}
+function renderNav(){
+  var f = viewFacts(), side = "", tiles = "";
+  VIEWS.forEach(function(g){
+    var items = g[2].filter(function(v){ return hasView(v[0]); });
+    if (!items.length) return;
+    if (g[0]){ side += '<div class="grp">' + esc(g[0]) + "</div>"; tiles += '<div class="tile-grp">' + esc(g[0]) + "</div>"; }
+    items.forEach(function(v){
+      var x = f[v[0]] || {}, cls = g[1] ? " g-" + g[1] : "";
+      side += '<button type="button" class="sidelink' + cls + '" data-go-view="' + v[0] + '"><span class="ico">' + icon(v[0]) + "</span>" + esc(v[1]) + (x.cnt !== undefined && x.cnt !== "" ? '<span class="cnt' + (x.bad ? " bad" : "") + '">' + esc(x.cnt) + "</span>" : "") + "</button>";
+      if (v[0] !== "overview") tiles += '<button type="button" class="tile' + cls + '" data-go-view="' + v[0] + '"><span class="k"><span class="ico">' + icon(v[0]) + "</span>" + esc(v[1]) + '</span><span class="v">' + esc(x.v || "") + '</span><span class="s' + (x.sbad ? " bad" : "") + '">' + esc(x.s || "") + "</span></button>";
+    });
+  });
+  $("sidenav").innerHTML = side; $("tiles").innerHTML = tiles;
+  var pl = H.plan, fr = H.from || {}, sub = "";
+  if (pl && pl.firstDay && TODAY >= pl.firstDay) sub = who("incoming") + " · week " + (Math.floor((Date.parse(TODAY) - Date.parse(pl.firstDay)) / 864e5 / 7) + 1);
+  else if (fr.name) sub = "From " + fr.name;
+  $("sideTitle").textContent = H.title; $("sideSub").textContent = sub;
+}
+var VIEW = "overview";
+try { VIEW = localStorage.getItem("handover-view") || "overview"; } catch (e){}
+function showView(v, keepScroll){
+  if (!hasView(v)) v = "overview";
+  VIEW = v; try { localStorage.setItem("handover-view", v); } catch (e){}
+  if (document.body.classList.contains("searching")){ q.value = ""; search(""); } else applyView();
+  if (v === "settings") $("settings").open = true;
+  setSide(false);
+  if (!keepScroll) window.scrollTo({top: 0, behavior: "instant"});
+}
+function applyView(){
+  if (!hasView(VIEW)) VIEW = "overview";
+  if (document.body.classList.contains("searching")) return;
+  Object.keys(VIEW_WRAP).forEach(function(k){ var w = $(VIEW_WRAP[k]); if (w) w.hidden = k !== VIEW; });
+  document.querySelectorAll(".sidelink[data-go-view]").forEach(function(b){ if (b.dataset.goView === VIEW) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+}
+/* Below 860px the sidebar slides in over the page */
+function setSide(open){ document.documentElement.classList.toggle("side-open", open); $("sideScrim").hidden = !open; $("sideToggle").setAttribute("aria-expanded", String(open)); }
+$("sideToggle").addEventListener("click", function(){ setSide(!document.documentElement.classList.contains("side-open")); });
+$("sideScrim").addEventListener("click", function(){ setSide(false); });
 
 /* ================= Rendering ================= */
 var stages = [], stepper;
@@ -1033,26 +1244,16 @@ function render(){
   TODAY = zoneParts(H.timezone).date;
   document.title = H.title;
   $("fmtVersion").textContent = C.version + (H.handover !== C.version ? " (this file uses " + H.handover + ")" : "");
-  renderHero(); renderToday(); renderPath(); renderRole(); renderPeople(); renderDecide(); renderRecords(); renderHandover(); renderAsk(); renderRefs();
+  renderHero(); renderToday(); renderJobs(); renderPath(); renderGuides(); renderRole(); renderPeople(); renderDecide(); renderRecords(); renderRules(); renderSystems(); renderHandover(); renderAsk(); renderRefs();
   syncReminders();
   $("notes").value = S.notes || "";
-  var nav = [];
-  if ($("today")) nav.push(["#today", "Today"]);
-  if ((H.path || []).length) nav.push(["#path", "First weeks"]);
-  if ($("people")) nav.push(["#people", "People"]);
-  if ($("decide")) nav.push(["#decide", "Who decides"]);
-  if ($("records")) nav.push(["#records", "Records"]);
-  if ($("handover")) nav.push(["#handover", "Handover"]);
-  if (visibleSections().length) nav.push(["#refWrap", "Reference"]);
   var is11 = has11();
   $("exportRecordBtn").hidden = !is11;
   var pf = is11 ? principalFirst() : "";
   $("reportBtn").hidden = $("reportMenuBtn").hidden = !is11;
-  $("reportBtn").textContent = pf ? "Report for " + pf + "…" : "Report…";
+  $("reportBtnLabel").textContent = pf ? "Report for " + pf + "…" : "Report…";
   $("reportMenuLabel").textContent = pf ? "Report for " + pf + "…" : "Report for the principal…";
   $("shareNote").textContent = is11 ? "For someone new: knowledge only, no process state or private items" : "The content only, for someone new";
-  $("topnav").innerHTML = nav.map(function(n){ return '<a href="' + n[0] + '">' + n[1] + "</a>"; }).join("");
-  fitBar();
   if (KIT){
     ["reportMenuBtn", "exportRecordBtn", "kitMenuBtn"].forEach(function(id){ $(id).hidden = true; });
     document.querySelectorAll('#shareDlg [data-cmd="exportItems"], #shareDlg [data-cmd="shareFile"], #shareDlg [data-cmd="open"]').forEach(function(b){ b.hidden = true; });
@@ -1060,24 +1261,25 @@ function render(){
   }
   $("autoExportNote").textContent = KIT ? "Your ticks and notes are kept in this browser only. Use Share & export to save today's task sheet, or your progress as a handover file." : native ? "Each morning at " + exportTime() + " a task sheet for the day is saved in your data folder." : "Use Share & export to save today's task sheet.";
   countGaps();
+  renderNav(); applyView();
 }
 function exportTime(){ return (H.settings && H.settings.dailyExportTime) || "07:00"; }
 function renderHero(){
-  var f = H.from || {}, total = 0, done = 0, pl = H.plan;
-  (H.path || []).forEach(function(s){ s.tasks.forEach(function(t){ total++; if (S.tasks[t.id]) done++; }); });
-  var prog = total ? (done === total ? "First weeks complete: all " + total + " tasks done." : done + " of " + total + " first-weeks tasks done.") : "";
+  /* Progress lives on the First weeks tile and in the sidebar, so the hero keeps to who, what and when */
+  var f = H.from || {}, pl = H.plan;
   $("hero").className = "hero" + ((H.recurring || []).length ? "" : " short");
+  var facts = [
+    pl && pl.practice ? chip("Practice run: nothing was sent", "") : "",
+    pl ? chip(C.overlap(pl) ? "Overlap" : "No overlap", "") : "",
+    pl && pl.firstDay ? esc(who("incoming")) + " started " + esc(nice(pl.firstDay)) : "",
+    pl ? esc(who("outgoing")) + "'s last day " + esc(nice(pl.lastDay)) : "",
+    f.availableUntil ? esc(f.name || "The author") + " answers questions until " + esc(nice(f.availableUntil)) + (f.hours ? ", " + esc(f.hours) : "") : "",
+    H.profile ? chip(H.profile === "record" ? "Full record" + (H.audience ? " for " + H.audience.map(who).filter(uniq).join(", ") : "") : "Newcomer copy", "") : ""
+  ].filter(Boolean);
   $("hero").innerHTML = '<div class="wrap"><div class="eyebrow">' + (f.name ? "Handover from " + esc(f.name) + (f.role ? " · " + esc(f.role) : "") : "Handover") + "</div>" +
     "<h1>" + esc(H.title) + "</h1>" + (H.summary ? '<div class="lede">' + md(H.summary) + "</div>" : "") +
-    (prog ? '<p class="hero-progress">' + prog + "</p>" : "") +
-    '<div class="meta">' + [H.updated ? "Updated " + nice(H.updated, "long") : "", f.availableUntil ? esc(f.name || "The author") + " can answer questions until " + nice(f.availableUntil, "long") + (f.hours ? ", " + esc(f.hours) : "") : ""].filter(Boolean).join(" · ") + "</div>" +
-    (pl || H.profile ? '<div class="meta" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + [
-      pl && pl.practice ? chip("Practice run: nothing was sent", "") : "",
-      pl ? chip(C.overlap(pl) ? "Overlap" : "No overlap", "") : "",
-      pl && pl.firstDay ? esc(who("incoming")) + " started " + esc(nice(pl.firstDay)) : "",
-      pl ? esc(who("outgoing")) + "'s last day " + esc(nice(pl.lastDay)) : "",
-      H.profile ? chip(H.profile === "record" ? "Full record" + (H.audience ? " for " + H.audience.map(who).filter(uniq).join(", ") : "") : "Newcomer copy", "") : ""
-    ].filter(Boolean).join(" · ") + "</div>" : "") + "</div>";
+    (facts.length ? '<div class="meta hero-facts">' + facts.join(" · ") + "</div>" : "") +
+    (H.updated ? '<div class="meta" style="opacity:.8">Updated ' + esc(nice(H.updated)) + "</div>" : "") + "</div>";
 }
 function dutyHtml(o, showDate){
   var r = o.r, key = r.id + "@" + o.date, on = !!S.recurring[key];
@@ -1108,14 +1310,20 @@ function renderToday(){
   if ((H.recurring || []).length) cols += '<div class="col"><h3>Today <span class="count">' + dueDone + " of " + sc.due.length + "</span></h3>" + (sc.due.length ? sc.due.map(function(o){ return dutyHtml(o, false); }).join("") : '<div class="empty">Nothing due today.</div>') + "</div>";
   if ((H.recurring || []).length) cols += '<div class="col"><h3>Next 7 days <span class="count">' + sc.next.length + "</span></h3>" + (sc.next.length ? sc.next.map(function(o){ return '<div class="duty plain"><span class="t">' + startsLabel(o) + inline(o.r.text) + '</span><span class="when">' + esc(o.starts ? nice(o.starts) + " · due " + nice(o.date) : [nice(o.date), o.r.time || ""].filter(Boolean).join(" · ")) + riskChip(o.r.id) + "</span></div>"; }).join("") : '<div class="empty">Nothing else this week.</div>') + "</div>";
   var later = sc.later.length ? '<div class="upcoming"><h3 class="muted" style="font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:0 0 8px">Coming up</h3><ul>' + sc.later.map(function(o){ return '<li><span class="d">' + esc(nice(o.starts || o.date)) + "</span><span>" + startsLabel(o) + inline(o.r.text) + (o.starts ? ' <span class="muted">(due ' + esc(nice(o.date)) + ")</span>" : "") + "</span></li>"; }).join("") + "</ul></div>" : "";
-  var jobs = H.recurring || [], needed = H.asNeeded || [];
+  w.innerHTML = '<section class="panel lift" id="today"><div class="panel-head"><h2>Today · ' + esc(nice(TODAY, "long")) + '</h2><button class="btn no-print xbtn" type="button" data-cmd="exportToday">Today\'s sheet</button></div><div class="today-grid">' + cols + "</div>" + later + "</section>";
+}
+/* Every regular job and every job done as needed, in a view of their own */
+function renderJobs(){
+  var w = $("jobsWrap"), jobs = H.recurring || [], needed = H.asNeeded || [];
+  if (!jobs.length && !needed.length){ w.innerHTML = ""; return; }
   var areaTag = function(x){ return x.area ? '<span class="area">' + esc(x.area) + "</span>" : ""; };
-  var all = jobs.length || needed.length ? '<details class="alljobs no-print" id="alljobs"><summary>All jobs (' + (jobs.length + needed.length) + ")</summary>" + jobs.map(function(r){
-    return '<div class="duty plain"><span class="t">' + inline(r.text) + areaTag(r) + '</span><span class="when">' + esc([cadence(r), r.time || "", r.start ? "from " + nice(r.start) : "", r.end ? "until " + nice(r.end) : ""].filter(Boolean).join(" · ")) + calBtn(r) + editBtn("recurring", r) + "</span>" + guidesHtml("recurring", r) + "</div>";
-  }).join("") + (needed.length ? '<h4 class="alljobs-sub">Done as needed</h4>' + needed.map(function(a){
-    return '<div class="duty plain"><span class="t">' + inline(a.text) + areaTag(a) + '</span><span class="when">' + esc(C.whenNeeded(a)) + editBtn("asNeeded", a) + "</span>" + (a.detail ? '<div class="detail">' + md(a.detail) + "</div>" : "") + guidesHtml("asNeeded", a) + "</div>";
-  }).join("") : "") + '<div class="addrow"><button type="button" class="closebtn" data-add="asNeeded">Add a job done as needed…</button></div></details>' : "";
-  w.innerHTML = '<section class="panel lift" id="today"><div class="panel-head"><h2>Today · ' + esc(nice(TODAY, "long")) + '</h2>' + xbtn("jobs") + (jobs.length ? '<button class="btn no-print" type="button" data-cmd="calendar" title="Save the regular jobs as a calendar file (.ics) for Apple Calendar, Google Calendar or Outlook">Add to calendar</button>' : "") + '<button class="btn no-print" type="button" data-cmd="exportToday">Today\'s sheet</button></div><div class="today-grid">' + cols + "</div>" + later + all + "</section>";
+  w.innerHTML = '<section class="panel" id="jobs"><div class="panel-head"><h2>Regular jobs</h2>' + xbtn("jobs") + (jobs.length ? '<button class="btn no-print" type="button" data-cmd="calendar" title="Save the regular jobs as a calendar file (.ics) for Apple Calendar, Google Calendar or Outlook">Add to calendar</button>' : "") + '</div><div class="alljobs" id="alljobs">' +
+    (jobs.length ? '<h3 class="alljobs-sub" style="margin-top:0">On a schedule <span class="count">' + jobs.length + "</span></h3>" + jobs.map(function(r){
+      return '<div class="duty plain" id="job-' + esc(r.id) + '"><span class="t">' + inline(r.text) + areaTag(r) + '</span><span class="when">' + esc([cadence(r), r.time || "", r.start ? "from " + nice(r.start) : "", r.end ? "until " + nice(r.end) : ""].filter(Boolean).join(" · ")) + calBtn(r) + editBtn("recurring", r) + "</span>" + guidesHtml("recurring", r) + "</div>";
+    }).join("") : "") +
+    (needed.length ? '<h3 class="alljobs-sub">Done as needed <span class="count">' + needed.length + "</span></h3>" + needed.map(function(a){
+      return '<div class="duty plain" id="job-' + esc(a.id) + '"><span class="t">' + inline(a.text) + areaTag(a) + '</span><span class="when">' + esc(C.whenNeeded(a)) + editBtn("asNeeded", a) + "</span>" + (a.detail ? '<div class="detail">' + md(a.detail) + "</div>" : "") + guidesHtml("asNeeded", a) + "</div>";
+    }).join("") : "") + '<div class="addrow"><button type="button" class="closebtn" data-add="asNeeded">Add a job done as needed…</button></div></div></section>';
 }
 function stats(stage){ var d = 0; stage.tasks.forEach(function(t){ if (S.tasks[t.id]) d++; }); return {n: stage.tasks.length, d: d}; }
 function currentStage(){ var p = H.path || []; for (var i = 0; i < p.length; i++){ var s = stats(p[i]); if (s.d < s.n) return i; } return Math.max(0, p.length - 1); }
@@ -1123,8 +1331,7 @@ function selectedStage(){ var p = H.path || []; return (typeof S.stage === "numb
 function renderPath(){
   var w = $("pathWrap"), p = H.path || [];
   if (!p.length){ w.innerHTML = ""; return; }
-  var lift = (H.recurring || []).length ? "" : " lift";
-  w.innerHTML = '<section class="block' + lift + '" id="path"><div class="panel-head" style="margin:0 0 12px' + (lift ? ";display:none" : "") + '"><h2>Your first weeks</h2>' + xbtn("tasks") + '</div><ol id="stepper" aria-label="Stages"></ol>' +
+  w.innerHTML = '<section class="block" id="path"><div class="panel-head" style="margin:0 0 12px"><h2>Your first weeks</h2>' + xbtn("tasks") + '</div><ol id="stepper" aria-label="Stages"></ol>' +
     p.map(function(s, i){
       var st = stats(s);
       return '<section class="panel stage" id="stage-' + esc(s.id) + '" data-i="' + i + '"><div class="stage-grid"><div class="stage-main">' +
@@ -1132,7 +1339,7 @@ function renderPath(){
         (s.summary ? '<div class="stage-sub">' + md(s.summary) + "</div>" : "") +
         '<ul class="checklist">' + s.tasks.map(function(t){
           var on = !!S.tasks[t.id];
-          return '<li class="' + (on ? "done" : "") + '" data-task="' + esc(t.id) + '"><button class="tick" type="button" aria-pressed="' + on + '" aria-label="' + (on ? "Done: " : "Mark done: ") + esc(plain(t.text)) + '">' + TICK + "</button>" + editBtn("path", t) + '<span class="t">' + inline(t.text) + "</span>" + (t.detail ? '<div class="detail">' + md(t.detail) + "</div>" : "") + guidesHtml("path", t) + "</li>";
+          return '<li class="' + (on ? "done" : "") + '" id="task-' + esc(t.id) + '" data-task="' + esc(t.id) + '"><button class="tick" type="button" aria-pressed="' + on + '" aria-label="' + (on ? "Done: " : "Mark done: ") + esc(plain(t.text)) + '">' + TICK + "</button>" + editBtn("path", t) + '<span class="t">' + inline(t.text) + "</span>" + (t.detail ? '<div class="detail">' + md(t.detail) + "</div>" : "") + guidesHtml("path", t) + "</li>";
         }).join("") + "</ul>" +
         '<div class="stage-nav no-print">' + (i > 0 ? '<button class="btn" type="button" data-go="' + (i - 1) + '">← ' + esc(p[i - 1].title) + "</button>" : "<span></span>") +
         (i < p.length - 1 ? '<button class="btn primary" type="button" data-go="' + (i + 1) + '">Next: ' + esc(p[i + 1].title) + " →</button>" : '<button class="btn primary" type="button" data-cmd="ask">Ask a question →</button>') + "</div>" +
@@ -1163,6 +1370,7 @@ function renderAsk(){
       "<h3>" + esc(q.q) + '</h3><div class="a">' + md(q.a) + "</div>" +
       (q.see && sectionIds[q.see] ? '<a class="more" href="' + esc(secHref(q.see)) + '">More: ' + esc(sectionTitle(q.see)) + "</a>" : "") + "</article>";
   }).join("");
+  $("qaHead").hidden = !qs.length;
   $("qchips").innerHTML = qs.slice(0, 4).map(function(q, i){ return '<button class="qchip" type="button" data-qa="qa-' + i + '">' + esc(q.q) + "</button>"; }).join("");
 }
 function sectionTitle(id){ var s = (H.sections || []).filter(function(x){ return x.id === id; })[0]; return s ? s.title : id; }
@@ -1175,7 +1383,6 @@ function renderRefs(){
 function countGaps(){
   var all = C.gapList(H).length, chip = $("gaps");
   chip.hidden = !all; chip.innerHTML = "<span>" + all + (all === 1 ? " gap" : " gaps") + '<span class="gx"> to fill</span></span>';
-  fitBar();
   var shelfLinks = $("shelf").querySelectorAll("a");
   visibleSections().forEach(function(s, i){
     var n = document.querySelectorAll("#sec-" + CSS.escape(s.id) + " .md .todo").length;
@@ -1235,7 +1442,7 @@ function statusChip(s){ var t = STATUS[s] || [s, ""]; return chip(t[0], t[1]); }
 /* Provenance, visibility and closure of one item (spec section 11) */
 var RECORD_LISTS = ["gaps", "inProgress", "rules", "decisions", "risks", "systems", "documents", "decide"];
 function listOf(o){ for (var i = 0; i < RECORD_LISTS.length; i++){ var k = RECORD_LISTS[i], l = k === "decide" ? (H.decide && H.decide.cards) || [] : H[k] || []; if (l.indexOf(o) > -1) return k; } return ""; }
-function closeBtn(list, o){ if (KIT) return ""; return o.closed ? '<button type="button" class="closebtn no-print" data-reopen="' + esc(list + ":" + o.id) + '" title="Open this item again">Reopen</button>' : '<button type="button" class="closebtn no-print" data-close="' + esc(list + ":" + o.id) + '" title="Mark this item fixed, done or no longer needed">Close…</button>'; }
+function closeBtn(list, o){ if (KIT) return ""; return o.closed ? '<button type="button" class="closebtn no-print" data-reopen="' + esc(list + ":" + o.id) + '" title="Open this item again">Reopen</button>' : '<button type="button" class="closebtn no-print" data-close="' + esc(list + ":" + o.id) + '" title="Mark this item fixed, done, handed over or no longer needed"' + (["inProgress", "gaps", "risks"].indexOf(list) > -1 ? "" : ' data-hov') + '>Resolve…</button>'; }
 /* A task's or job's guides (spec section 19): its reference section and its documents, each opening in the guide panel */
 var GUIDE_ICON = {
   section: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5"/><path d="M8 7h8M8 11h6"/></svg>',
@@ -1260,12 +1467,14 @@ var GUIDE_AT = null;
 function openGuide(key, ownerRef){
   var item = ownerRef ? ownerItem(ownerRef) : null, list = ownerRef ? ownerRef.split(":")[0] : "";
   var g = (item ? C.guidesFor(H, item) : []).filter(function(x){ return guideKey(x) === key; })[0];
+  if (!item && key.indexOf("doc:") === 0){ var dd = (H.documents || []).filter(function(x){ return x.id === key.slice(4); })[0]; if (dd) g = {kind: "document", id: dd.id, title: dd.title, doc: dd}; }
   if (!g){ toast("That guide isn't in the file any more"); return; }
   GUIDE_AT = g;
   var d = g.doc, body = "";
   $("guideKind").textContent = g.kind === "section" ? "From the reference" : (C.docType[d.type] || "Document");
   $("guideDlgTitle").textContent = g.title;
-  $("guideFor").innerHTML = item ? (list === "path" ? "For the task: " : "For the job: ") + inline(item.text) : "";
+  var users = !item && g.kind === "document" ? guideUsers(g.id) : [];
+  $("guideFor").innerHTML = item ? (list === "path" ? "For the task: " : "For the job: ") + inline(item.text) : users.length ? "For: " + users.map(function(u){ return '<a href="#' + esc(u[0]) + '">' + esc(short(u[1])) + "</a>"; }).join(", ") : "";
   if (g.kind === "section") body = '<div class="md">' + md(g.body) + "</div>";
   else {
     var facts = [];
@@ -1289,8 +1498,8 @@ $("guideRef").addEventListener("click", function(){
   var id = this.dataset.sec; $("guideDlg").close(); if (document.body.classList.contains("searching")) clearSearch();
   var target = $(secHref(id).slice(1)); if (target){ reveal(target); target.scrollIntoView({block: "start"}); if (target.tagName === "DETAILS") flash(target); }
 });
-function calBtn(r){ return '<button type="button" class="closebtn no-print" data-calendar="' + esc(r.id) + '" title="Save this job as a calendar file (.ics) that repeats on its schedule">Calendar</button>'; }
-function editBtn(list, o){ if (KIT) return ""; return '<button type="button" class="closebtn no-print' + (list === "path" ? " editbtn" : "") + '" data-edit="' + esc(list + ":" + o.id) + '" title="Change what isn\'t accurate">Edit…</button>'; }
+function calBtn(r){ return '<button type="button" class="closebtn no-print hov" data-calendar="' + esc(r.id) + '" title="Save this job as a calendar file (.ics) that repeats on its schedule">Calendar</button>'; }
+function editBtn(list, o){ if (KIT) return ""; return '<button type="button" class="closebtn no-print hov' + (list === "path" ? " editbtn" : "") + '" data-edit="' + esc(list + ":" + o.id) + '" title="Change what isn\'t accurate">Edit…</button>'; }
 function canAdd(){ return !KIT && !!H.handover && H.handover !== "1.0"; }
 function addBtn(list){ return canAdd() ? '<div class="addrow no-print"><button type="button" class="closebtn" data-add="' + list + '">Add a ' + esc(C.listNoun[list]) + "…</button></div>" : ""; }
 function metaLine(o, extra){
@@ -1300,6 +1509,7 @@ function metaLine(o, extra){
   if (o.visibleTo) bits.push(chip("Only " + o.visibleTo.map(who).filter(uniq).join(", "), "lock", "Only these people may see it"));
   if (o.added) bits.push("Added " + esc(day(o.added)) + (o.addedBy ? " by " + esc(who(o.addedBy)) : ""));
   if (list){ bits.push(editBtn(list, o)); bits.push(closeBtn(list, o)); }
+  bits = bits.filter(Boolean);
   return bits.length ? '<div class="meta-line">' + bits.map(function(b){ return /^<(span class="chip|button)/.test(b) ? b : '<span class="mbit">' + b + "</span>"; }).join("") + "</div>" : "";
 }
 function checksHtml(c){ if (!c) return ""; return ["opens","create","level"].filter(function(k){ return c[k]; }).map(function(k){ return chip(CHECK[k] + ": " + c[k].result, c[k].result === "pass" ? "ok" : "bad", c[k].note || ""); }).join(" ") + ["opens","create","level"].filter(function(k){ return c[k] && c[k].note; }).map(function(k){ return '<p class="sub">' + esc(CHECK[k]) + ": " + inline(c[k].note) + "</p>"; }).join(""); }
@@ -1347,56 +1557,103 @@ function renderDecide(){
     }).join("") + "</div></section>";
 }
 
+/* Open items: things in progress, gaps, decisions and risks, as one list with a filter for each kind */
+var REC_FILTER = "all", REC_CLOSED = false;
+function sortedRec(list, key){ return list.filter(open_).sort(key || function(){ return 0; }).concat(list.filter(function(x){ return !open_(x); })); }
 function renderRecords(){
-  var w = $("recordsWrap"), parts = [];
-  function blk(list, id, title, count, body, openIt){ return block(id, title, count, body + addBtn(list), openIt); }
-  function sorted(list, key){ return list.filter(open_).sort(key || function(){ return 0; }).concat(list.filter(function(x){ return !open_(x); })); }
-  function closedNote(list){ var n = list.filter(function(x){ return !open_(x); }).length; return n ? n + " closed" : ""; }
+  var w = $("recordsWrap"), groups = [];
+  function grp(list, id, title, items, body){
+    var n = items.filter(open_).length;
+    groups.push({list: list, title: title, open: n, closed: items.length - n, html: '<section class="recgrp" id="' + id + '" data-kind="' + list + '"><div class="subhead">' + esc(title) + ' <span class="count">' + n + "</span></div>" + (n ? "" : '<p class="empty-filter">Nothing open.</p>') + body + addBtn(list) + "</section>"});
+  }
   var ip = H.inProgress || [];
-  if (ip.length) parts.push(blk("inProgress", "rec-inprogress", "Things in progress", ip.filter(open_).length + " open", '<div class="rec-list">' + sorted(ip, function(a, b){ return (a.due || "9") < (b.due || "9") ? -1 : 1; }).map(function(x){
+  if (ip.length) grp("inProgress", "rec-inprogress", "Things in progress", ip, '<div class="rec-list">' + sortedRec(ip, function(a, b){ return (a.due || "9") < (b.due || "9") ? -1 : 1; }).map(function(x){
     var late = open_(x) && x.due && x.due < TODAY;
     return '<div class="card' + (open_(x) ? "" : " closed") + '"><div>' + inline(x.text) + "</div>" + metaLine(x, [x.owner ? "Owner: " + esc(who(x.owner)) : chip("No owner", "warn"), x.due ? chip((late ? "Overdue, due " : "Due ") + nice(x.due), late ? "bad" : "") : (open_(x) ? chip("No date", "warn") : "")].filter(Boolean)) + "</div>";
-  }).join("") + "</div>", true));
+  }).join("") + "</div>");
   var gp = H.gaps || [];
-  if (gp.length) parts.push(blk("gaps", "rec-gaps", "Gaps list", gp.filter(open_).length + " open", '<div class="rec-list">' + sorted(gp, function(a, b){ return (b.blocks ? 1 : 0) - (a.blocks ? 1 : 0); }).map(function(g){
+  if (gp.length) grp("gaps", "rec-gaps", "Gaps", gp, '<div class="rec-list">' + sortedRec(gp, function(a, b){ return (b.blocks ? 1 : 0) - (a.blocks ? 1 : 0); }).map(function(g){
     return '<div class="card' + (open_(g) ? "" : " closed") + '"><div>' + inline(g.text) + "</div>" + metaLine(g, g.blocks && open_(g) ? [chip("Blocks work", "bad")] : []) + "</div>";
-  }).join("") + "</div>", gp.some(function(g){ return open_(g); })));
-  var ru = H.rules || [];
-  if (ru.length){
-    var sits = ru.map(function(r){ return r.situation || ""; }).filter(uniq);
-    parts.push(blk("rules", "rec-rules", "When this happens", ru.length + "", sits.map(function(s){ return (s ? '<div class="subhead">' + esc(s) + "</div>" : "") + '<div class="rec-list">' + ru.filter(function(r){ return (r.situation || "") === s; }).map(function(r){ return '<div class="card' + (open_(r) ? "" : " closed") + '"><div>' + inline(r.text) + "</div>" + metaLine(r) + "</div>"; }).join("") + "</div>"; }).join("")));
-  }
-  var de = H.decisions || [];
-  if (de.length) parts.push(blk("decisions", "rec-decisions", "Decisions", de.length + "", '<div class="rec-list">' + de.slice().sort(function(a, b){ return (b.date || "") < (a.date || "") ? -1 : 1; }).map(function(d){ return '<div class="card' + (open_(d) ? "" : " closed") + '"><h4>' + inline(d.text) + "</h4>" + (d.reason ? '<div class="sub">' + md(d.reason) + "</div>" : "") + metaLine(d, d.date ? ["Decided " + esc(nice(d.date))] : []) + "</div>"; }).join("") + "</div>"));
+  }).join("") + "</div>");
   var rk = H.risks || [];
   if (rk.length){
     var recById = {}; (H.recurring || []).forEach(function(r){ recById[r.id] = r; });
     var LIST = [["weekly", "Recurring work"], ["occasional", "Occasional flows"], ["spof", "Only one person knows"]], TREAT = {record: "Record it", write: "Write it down", brief: "A line in the brief"}, ORDER = {high: 0, medium: 1, low: 2};
-    parts.push(blk("risks", "rec-risks", "Risks", rk.filter(open_).length + "", LIST.map(function(l){
-      var items = rk.filter(function(r){ return r.list === l[0]; }).sort(function(a, b){ return (ORDER[a.severity] || 3) - (ORDER[b.severity] || 3); });
+    grp("risks", "rec-risks", "Risks", rk, LIST.map(function(l){
+      var items = rk.filter(function(r){ return r.list === l[0]; }).sort(function(a, b){ return (open_(a) ? 0 : 1) - (open_(b) ? 0 : 1) || (ORDER[a.severity] || 3) - (ORDER[b.severity] || 3); });
       if (!items.length) return "";
-      return '<div class="subhead">' + esc(l[1]) + "</div>" + '<div class="rec-list">' + items.map(function(r){
+      return '<p class="sub muted" style="margin:10px 0 6px;font-size:13.5px;font-weight:650">' + esc(l[1]) + "</p>" + '<div class="rec-list">' + items.map(function(r){
         var d = r.recurring && recById[r.recurring], e = r.evidence || {};
         var ev = [e.cadence ? e.cadence.charAt(0).toUpperCase() + e.cadence.slice(1) : "", e.occurrences ? e.occurrences + " times" : "", e.hours ? "about " + e.hours + " h" : "", e.firstSeen && e.lastSeen ? nice(e.firstSeen) + " to " + nice(e.lastSeen) : "", e.source || ""].filter(Boolean).join(" · ");
         return '<div class="card' + (open_(r) ? "" : " closed") + '"><div>' + inline(r.text) + "</div>" + metaLine(r, [r.severity ? chip(SEV[r.severity][0], SEV[r.severity][1]) : "", r.treatment ? esc(TREAT[r.treatment]) : "", d ? "On the daily list: " + esc(cadence(d)) + (d.time ? " · " + esc(d.time) : "") : ""].filter(Boolean)) + (ev ? '<p class="sub">Evidence: ' + esc(ev) + "</p>" : "") + "</div>";
       }).join("") + "</div>";
-    }).join("")));
+    }).join(""));
   }
-  var sy = H.systems || [];
-  if (sy.length) parts.push(blk("systems", "rec-systems", "Systems and access", sy.length + "", cardsHtml(sy.map(function(s){
+  var de = H.decisions || [];
+  if (de.length) grp("decisions", "rec-decisions", "Decisions", de, '<div class="rec-list">' + sortedRec(de.slice().sort(function(a, b){ return (b.date || "") < (a.date || "") ? -1 : 1; })).map(function(d){ return '<div class="card' + (open_(d) ? "" : " closed") + '"><h4>' + inline(d.text) + "</h4>" + (d.reason ? '<div class="sub">' + md(d.reason) + "</div>" : "") + metaLine(d, d.date ? ["Decided " + esc(nice(d.date))] : []) + "</div>"; }).join("") + "</div>");
+  if (!groups.length && !canAdd()){ w.innerHTML = ""; return; }
+  var open = 0, closed = 0; groups.forEach(function(g){ open += g.open; closed += g.closed; });
+  if (REC_FILTER !== "all" && !groups.some(function(g){ return g.list === REC_FILTER; })) REC_FILTER = "all";
+  var bar = groups.length > 1 || closed ? '<div class="gfilter no-print" role="group" aria-label="Show">' + [["all", "All", open]].concat(groups.map(function(g){ return [g.list, g.title, g.open]; })).map(function(f){ return '<button type="button" class="fchip" data-rfilter="' + f[0] + '" aria-pressed="' + (REC_FILTER === f[0]) + '">' + esc(f[1]) + '<span class="c">' + f[2] + "</span></button>"; }).join("") +
+    (closed ? '<label class="fcheck"><input type="checkbox" data-rclosed' + (REC_CLOSED ? " checked" : "") + '> Show resolved <span class="c">' + closed + "</span></label>" : "") + "</div>" : "";
+  w.innerHTML = '<section class="panel block' + (REC_CLOSED ? " show-closed" : "") + '" id="records"><div class="panel-head"><h2>Open items</h2>' + (canAdd() ? '<button class="btn no-print" type="button" data-add="" title="Add a thing in progress, gap, decision or risk">Add…</button>' : "") + xbtn("inProgress,gaps,decisions,risks") + '</div><p class="muted" style="margin:-6px 0 14px">Everything still to settle: work in flight, gaps in what you were told, risks to watch and decisions made along the way.</p>' +
+    bar + (groups.length ? groups.map(function(g){ return g.html; }).join("") : '<p class="muted">Nothing recorded yet. Add things in progress, gaps, decisions and risks as you find them.</p>') + "</section>";
+  applyRecFilter();
+}
+function applyRecFilter(){
+  document.querySelectorAll("#records .recgrp").forEach(function(g){ g.hidden = REC_FILTER !== "all" && g.dataset.kind !== REC_FILTER; });
+  document.querySelectorAll("[data-rfilter]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.rfilter === REC_FILTER)); });
+  var r = $("records"); if (r) r.classList.toggle("show-closed", REC_CLOSED);
+  var c = document.querySelector("[data-rclosed]"); if (c) c.checked = REC_CLOSED;
+}
+/* When this happens: the rules for situations that come up */
+function renderRules(){
+  var w = $("rulesWrap"), ru = H.rules || [];
+  if (!ru.length){ w.innerHTML = ""; return; }
+  var sits = ru.map(function(r){ return r.situation || ""; }).filter(uniq);
+  w.innerHTML = '<section class="panel block" id="rec-rules"><div class="panel-head"><h2>When this happens</h2>' + xbtn("rules") + '</div><p class="muted" style="margin:-6px 0 14px">What to do in the situations that come up.</p>' +
+    sits.map(function(st){ return (st ? '<div class="subhead">' + esc(st) + "</div>" : "") + '<div class="rec-list">' + sortedRec(ru.filter(function(r){ return (r.situation || "") === st; })).map(function(r){ return '<div class="card' + (open_(r) ? "" : " closed") + '"><div>' + inline(r.text) + "</div>" + metaLine(r) + "</div>"; }).join("") + "</div>"; }).join("") + addBtn("rules") + "</section>";
+}
+/* Systems and access: what each one is for, where its credential is kept and who grants access */
+function renderSystems(){
+  var w = $("systemsWrap"), sy = H.systems || [];
+  if (!sy.length){ w.innerHTML = ""; return; }
+  w.innerHTML = '<section class="panel block" id="rec-systems"><div class="panel-head"><h2>Systems and access</h2>' + xbtn("systems") + '</div><p class="muted" style="margin:-6px 0 14px">What each system is for, where its login is kept and who grants access. Never the password itself.</p>' + cardsHtml(sortedRec(sy).map(function(s){
     return '<div class="card' + (open_(s) ? "" : " closed") + '"><h4>' + esc(s.name) + "</h4>" + (s.purpose ? '<div class="sub">' + inline(s.purpose) + "</div>" : "") +
       (s.credentialLocation ? "<p><strong>Credential:</strong> " + inline(s.credentialLocation) + "</p>" : "") + (s.grantedBy ? "<p><strong>Access from:</strong> " + inline(s.grantedBy) + "</p>" : "") +
       (s.checks ? '<div class="meta-line">' + checksHtml(s.checks) + "</div>" : "") + metaLine(s) + "</div>";
-  }))));
-  var dc = H.documents || [];
-  if (dc.length) parts.push(blk("documents", "rec-documents", "Documents", dc.length + "", cardsHtml(dc.map(function(d){
-    var title = d.url && /^https?:/i.test(d.url) ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.title) + "</a>" : esc(d.title);
-    return '<div class="card' + (open_(d) ? "" : " closed") + '"><h4>' + title + '</h4><div class="sub">' + esc([DOCTYPE[d.type] || "", d.owner ? "Owner: " + who(d.owner) : ""].filter(Boolean).join(" · ")) + "</div>" +
-      (d.location ? "<p><strong>Where:</strong> " + inline(d.location) + "</p>" : "") + metaLine(d, d.status ? [chip(d.status === "final" ? "Final" : "Draft", d.status === "final" ? "ok" : "warn")] : []) +
-      (d.checks ? '<div class="meta-line">' + checksHtml(d.checks) + "</div>" : "") + "</div>";
-  }))));
-  if (!parts.length && canAdd()) parts.push('<p class="muted">Nothing recorded yet. Add things in progress, gaps, rules, decisions, risks, systems and documents as you find them.</p>');
-  w.innerHTML = parts.length ? '<section class="block" id="records"><div class="panel-head" style="margin:0 0 12px"><h2>Records</h2><span class="muted" style="font-size:14px">What was collected while handing over</span>' + (canAdd() ? '<button class="btn no-print" type="button" data-add="" title="Add a thing in progress, gap, rule, decision, risk, system or document">Add…</button>' : "") + xbtn("inProgress,gaps,rules,decisions,risks,systems,documents") + '</div>' + parts.join("") + "</section>" : "";
+  })) + addBtn("systems") + "</section>";
+}
+/* Guides: every document for doing the work, grouped by kind, with the tasks and jobs that use it (spec section 19) */
+var GUIDE_FILTER = "all", DOCPLURAL = {guide: "Step guides", template: "Templates", recording: "Recordings", brief: "One-page briefs", profile: "Principal profiles", folder: "Folders", protected: "Protected files", other: "Other documents"};
+function guideUsers(docId){
+  var out = [], uses = function(x){ return Array.isArray(x.guides) && x.guides.indexOf(docId) > -1; };
+  (H.path || []).forEach(function(s){ (s.tasks || []).forEach(function(t){ if (uses(t)) out.push(["task-" + t.id, t.text, "path"]); }); });
+  (H.recurring || []).concat(H.asNeeded || []).forEach(function(r){ if (uses(r)) out.push(["job-" + r.id, r.text, "job"]); });
+  return out;
+}
+function short(t){ t = plain(t).replace(/\*\*/g, "").replace(/`/g, ""); return t.length > 60 ? t.slice(0, 58) + "…" : t; }
+function renderGuides(){
+  var w = $("guidesWrap"), dc = H.documents || [];
+  if (!dc.length && !canAdd()){ w.innerHTML = ""; return; }
+  var types = Object.keys(DOCPLURAL).filter(function(t){ return dc.some(function(d){ return (d.type || "other") === t; }); });
+  if (GUIDE_FILTER !== "all" && types.indexOf(GUIDE_FILTER) < 0) GUIDE_FILTER = "all";
+  var bar = types.length > 1 && dc.length > 8 ? '<div class="gfilter no-print" role="group" aria-label="Show">' + [["all", "All", dc.filter(open_).length]].concat(types.map(function(t){ return [t, DOCPLURAL[t], dc.filter(function(d){ return open_(d) && (d.type || "other") === t; }).length]; })).map(function(f){ return '<button type="button" class="fchip" data-gfilter="' + f[0] + '" aria-pressed="' + (GUIDE_FILTER === f[0]) + '">' + esc(f[1]) + '<span class="c">' + f[2] + "</span></button>"; }).join("") + "</div>" : "";
+  if (!bar) GUIDE_FILTER = "all";
+  var order = function(d){ var i = Object.keys(DOCPLURAL).indexOf(d.type || "other"); return i < 0 ? 99 : i; };
+  var used = function(d){ return guideUsers(d.id).length ? 0 : 1; };
+  var list = sortedRec(dc.slice(), function(a, b){ return used(a) - used(b) || order(a) - order(b); });
+  var body = '<div class="glist">' + list.map(function(d){
+    var users = guideUsers(d.id), g = {kind: "document", doc: d}, t = d.type || "other";
+    var sub = [DOCTYPE[t] && t !== "other" && String(d.title).toLowerCase().indexOf(DOCTYPE[t].toLowerCase()) !== 0 ? esc(DOCTYPE[t]) : "", d.location ? "Where: " + inline(d.location) : "", d.owner ? "Kept up to date by " + esc(who(d.owner)) : ""].filter(Boolean).join(" · ");
+    return '<div class="gitem' + (open_(d) ? "" : " closed") + '" id="doc-' + esc(d.id) + '" data-type="' + esc(t) + '"' + (GUIDE_FILTER !== "all" && GUIDE_FILTER !== t ? " hidden" : "") + '><span class="gi">' + guideIcon(g) + '</span><div class="gm">' +
+      '<a class="gt" href="#doc-' + esc(d.id) + '" data-guide="doc:' + esc(d.id) + '" data-owner="">' + esc(d.title) + "</a>" + (sub ? '<div class="sub">' + sub + "</div>" : "") +
+      (users.length ? '<div class="usedby">For: ' + users.map(function(u){ return '<a href="#' + esc(u[0]) + '">' + esc(short(u[1])) + "</a>"; }).join("") + "</div>" : "") +
+      metaLine(d, d.status ? [chip(d.status === "final" ? "Final" : "Draft", d.status === "final" ? "ok" : "warn")] : []) + (d.checks ? '<div class="meta-line">' + checksHtml(d.checks) + "</div>" : "") + "</div>" +
+      (d.url && /^https?:/i.test(d.url) ? '<a class="closebtn no-print" style="margin:2px 0 0;flex:none;text-decoration:none" href="' + esc(d.url) + '" target="_blank" rel="noopener noreferrer">Open ↗</a>' : "") + "</div>";
+  }).join("") + "</div>";
+  w.innerHTML = '<section class="panel block" id="rec-documents"><div class="panel-head"><h2>Guides</h2>' + (canAdd() ? '<button class="btn no-print" type="button" data-add="documents">Add a guide…</button>' : "") + xbtn("documents") + '</div><p class="muted" style="margin:-6px 0 14px">The step-by-step guides, templates, recordings and other documents for doing the work. Click one to see where it is and open it.</p>' +
+    bar + (dc.length ? body : '<p class="muted">No guides yet. Add the step-by-step guides, templates and recordings for doing the work, then choose them on a task or job with <b>Edit…</b>.</p>') + "</section>";
 }
 
 function renderHandover(){
@@ -1443,6 +1700,11 @@ function tableHtml(head, rows){ return '<div class="table-wrap"><table class="st
 
 /* ================= Interaction ================= */
 function reveal(el){
+  var v = el.closest && el.closest(".view");
+  if (v && !document.body.classList.contains("searching") && v.dataset.view !== VIEW) showView(v.dataset.view, true);
+  var rg = el.closest && el.closest(".recgrp"); if (rg && rg.hidden){ REC_FILTER = "all"; applyRecFilter(); }
+  if (el.closest && el.closest("#records .card.closed") && !REC_CLOSED){ REC_CLOSED = true; applyRecFilter(); }
+  if (el.closest && el.closest(".gitem[hidden]") && !document.body.classList.contains("searching")){ GUIDE_FILTER = "all"; renderGuides(); }
   var st = el.closest && el.closest(".stage");
   if (st && st.hidden){ S.stage = +st.dataset.i; save(); buildStepper(); showStage(); }
   var d = el.closest && el.closest("details"); while (d){ d.open = true; d = d.parentElement && d.parentElement.closest("details"); }
@@ -1462,7 +1724,11 @@ document.addEventListener("click", function(e){
   var go = t.closest("[data-go]");
   if (go){ S.stage = +go.dataset.go; save(); buildStepper(); showStage(); if (go.classList.contains("btn")) $("path").scrollIntoView({block: "start"}); return; }
   var cmd = t.closest("[data-cmd]"); if (cmd){ closeShare(); command(cmd.dataset.cmd); return; }
-  var chip = t.closest("[data-qa]"); if (chip){ var c = $(chip.dataset.qa); if (c){ c.scrollIntoView({block: "center"}); flash(c); } return; }
+  var chip = t.closest("[data-qa]"); if (chip){ var c = $(chip.dataset.qa); if (c){ reveal(c); c.scrollIntoView({block: "center"}); flash(c); } return; }
+  var gv = t.closest("[data-go-view]"); if (gv){ showView(gv.dataset.goView); return; }
+  var rf = t.closest("[data-rfilter]"); if (rf){ REC_FILTER = rf.dataset.rfilter; applyRecFilter(); return; }
+  if (t.closest("[data-rclosed]")){ REC_CLOSED = !REC_CLOSED; applyRecFilter(); return; }
+  var gf = t.closest("[data-gfilter]"); if (gf){ GUIDE_FILTER = gf.dataset.gfilter; renderGuides(); if ($("q").value.trim().length > 1) search($("q").value); return; }
   var sw = t.closest("[data-switch]"); if (sw){ switchTo(sw.dataset.switch); return; }
   var cal = t.closest("[data-calendar]"); if (cal){ e.preventDefault(); exportCalendar(cal.dataset.calendar); return; }
   if (KIT && t.closest("[data-export],#main .todo,[data-close],[data-reopen],[data-add],[data-edit]")) return;
@@ -1483,7 +1749,7 @@ document.addEventListener("click", function(e){
   }
 });
 function rerenderKeepSearch(){
-  var term = $("q").value; renderHero(); renderToday(); renderPath(); countGaps();
+  var term = $("q").value; renderHero(); renderToday(); renderPath(); countGaps(); renderNav(); applyView();
   if (term.trim().length > 1) search(term);
 }
 $("gaps").addEventListener("click", function(){ if (!KIT) openFill(); });
@@ -1661,7 +1927,7 @@ $("closeForm").addEventListener("submit", function(e){
   var how = (document.querySelector('input[name="closeHow"]:checked') || {}).value, next;
   try { next = C.closeItem(H, CLOSING.list, CLOSING.id, {how: how, by: $("closeBy").value || undefined, fix: $("closeFixRow").hidden ? "" : $("closeFix").value, date: TODAY}); }
   catch (err){ $("closeMsg").textContent = err.message; $("closeMsg").hidden = false; return; }
-  saveContent(next).then(function(ok){ if (ok){ $("closeDlg").close(); toast("Closed: " + C.closeLabel[how].toLowerCase()); } });
+  saveContent(next).then(function(ok){ if (ok){ $("closeDlg").close(); toast("Resolved: " + C.closeLabel[how].toLowerCase()); } });
 });
 function reopen(ref){
   var i = ref.indexOf(":"), next;
@@ -1809,7 +2075,7 @@ $("addForm").addEventListener("submit", function(e){
   saveContent(res.h).then(function(ok){
     if (!ok) return;
     $("addDlg").close(); toast("Added: " + C.listNoun[kind]);
-    var panel = $(ADD_PANEL[kind]); if (panel){ if (panel.tagName === "DETAILS") panel.open = true; panel.scrollIntoView({block: "start"}); flash(panel); }
+    var panel = $(ADD_PANEL[kind]); if (panel){ reveal(panel); panel.scrollIntoView({block: "start"}); flash(panel); }
   });
 });
 
@@ -1871,13 +2137,13 @@ $("editForm").addEventListener("submit", function(e){
 
 /* Search */
 var q = $("q"), qinfo = $("qinfo"), qtimer;
-function units(){ return [$("today"), $("role"), $("people"), $("decide")].concat(stages, Array.prototype.slice.call(document.querySelectorAll(".qa, details.ref"))).filter(Boolean); }
+function units(){ return [$("today"), $("jobs"), $("role"), $("people"), $("decide"), $("rec-rules"), $("rec-systems")].concat(stages, Array.prototype.slice.call(document.querySelectorAll(".qa, details.ref, .recgrp, .gitem"))).filter(Boolean); }
 function clearMarks(){ document.querySelectorAll("mark.hit").forEach(function(m){ var p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); }); }
 function clearSearch(){ if (!q.value && !document.body.classList.contains("searching")) return; q.value = ""; search(""); }
 function search(term){
   clearMarks(); term = term.trim().toLowerCase();
   var us = units();
-  if (term.length < 2){ document.body.classList.remove("searching"); us.forEach(function(u){ if (!u.classList.contains("stage")) u.hidden = false; }); var s = $("stepper"); if (s) s.hidden = false; showStage(); qinfo.textContent = ""; return; }
+  if (term.length < 2){ document.body.classList.remove("searching"); us.forEach(function(u){ if (!u.classList.contains("stage")) u.hidden = false; }); var s = $("stepper"); if (s) s.hidden = false; showStage(); applyRecFilter(); applyView(); qinfo.textContent = ""; return; }
   document.body.classList.add("searching"); var s2 = $("stepper"); if (s2) s2.hidden = true;
   var total = 0, places = 0;
   us.forEach(function(u){
@@ -1894,45 +2160,39 @@ function search(term){
     if (hits) u.querySelectorAll("mark.hit").forEach(function(m){ var d = m.closest("details"); while (d){ d.open = true; d = d.parentElement && d.parentElement.closest("details"); } });
     total += hits; if (hits) places++;
   });
+  Object.keys(VIEW_WRAP).forEach(function(k){ var w = $(VIEW_WRAP[k]); if (w) w.hidden = !w.querySelector("mark.hit"); });
+  window.scrollTo({top: 0, behavior: "instant"});
   qinfo.innerHTML = "";
-  qinfo.appendChild(document.createTextNode(total ? total + " match" + (total === 1 ? "" : "es") + " in " + places + " place" + (places === 1 ? "" : "s") + " " : "No matches. Write it in your notes below. "));
+  qinfo.appendChild(document.createTextNode(total ? total + " match" + (total === 1 ? "" : "es") + " in " + places + " place" + (places === 1 ? "" : "s") + " " : "No matches. Write the question in your notes, at the foot of Reference. "));
   var c = document.createElement("button"); c.type = "button"; c.textContent = "Clear search"; c.addEventListener("click", function(){ clearSearch(); q.focus(); }); qinfo.appendChild(c);
 }
 q.addEventListener("input", function(){ clearTimeout(qtimer); qtimer = setTimeout(function(){ search(q.value); }, 150); });
 q.addEventListener("keydown", function(e){ if (e.key === "Escape") clearSearch(); if (e.key === "Enter"){ var m = document.querySelector("mark.hit"); if (m) m.scrollIntoView({block: "center"}); } });
-function jumpToSearch(){ $("ask").scrollIntoView({block: "start"}); setTimeout(function(){ q.focus({preventScroll: true}); }, 250); }
-$("searchJump").addEventListener("click", jumpToSearch);
+function jumpToSearch(){ setSide(false); q.focus(); q.select(); }
 
-/* The top bar is one row whenever it fits: try the full row, then "N gaps" without "to fill",
-   and only then put the sections on a second row. Measured, so it suits any set of sections. */
-function fitBar(){
-  var root = document.documentElement, nav = $("topnav");
-  var fits = function(){ return nav.scrollWidth <= nav.clientWidth + 1; };
-  root.classList.remove("bar-tight", "bar-stacked");
-  if (fits()) return;
-  root.classList.add("bar-tight");
-  if (!fits()) root.classList.replace("bar-tight", "bar-stacked"); // two rows leave room for "to fill" again
+/* Switch handover: the other handovers in the data folder, from the button beside this one's name */
+function menuItems(){ return [].slice.call($("switchMenu").querySelectorAll("[role=menuitem]")).filter(function(b){ return !b.hidden && !b.disabled; }); }
+function setSwitch(open, focusBtn){
+  $("switchMenu").hidden = !open; $("switchBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  if (open){ var f = menuItems()[0]; if (f) f.focus(); } else if (focusBtn) $("switchBtn").focus();
 }
-var fitTimer;
-window.addEventListener("resize", function(){ cancelAnimationFrame(fitTimer); fitTimer = requestAnimationFrame(fitBar); });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBar);
-
-/* The top bar's More menu (Report, Close): a button and a short menu, with arrow keys and Escape */
-function moreItems(){ return [].slice.call($("moreMenu").querySelectorAll("[role=menuitem]")).filter(function(b){ return !b.hidden; }); }
-function setMore(open, focusBtn){
-  $("moreMenu").hidden = !open; $("moreBtn").setAttribute("aria-expanded", open ? "true" : "false");
-  if (open){ var f = moreItems()[0]; if (f) f.focus(); } else if (focusBtn) $("moreBtn").focus();
-}
-$("moreBtn").addEventListener("click", function(){ setMore($("moreMenu").hidden); });
-$("moreBtn").addEventListener("keydown", function(e){ if (e.key === "ArrowDown"){ e.preventDefault(); setMore(true); } });
-$("moreMenu").addEventListener("keydown", function(e){
-  var items = moreItems(), i = items.indexOf(document.activeElement);
-  if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); setMore(false, true); }
+$("switchBtn").addEventListener("click", function(){
+  if (!$("switchMenu").hidden) return setSwitch(false);
+  call("init").then(function(res){
+    var lib = (res && res.library) || [];
+    $("switchMenu").innerHTML = lib.map(function(x){ var cur = H && x.id === H.id; return '<button type="button" role="menuitem"' + (cur ? ' aria-current="true" disabled' : ' data-switch="' + esc(x.id) + '"') + ">" + esc(x.title || x.id) + (cur ? " <span class=\"muted\" style=\"font-weight:400\">open</span>" : "") + "</button>"; }).join("") +
+      '<hr><button type="button" role="menuitem" data-cmd="open">Open a handover file…</button>';
+    setSwitch(true);
+  });
+});
+$("switchMenu").addEventListener("keydown", function(e){
+  var items = menuItems(), i = items.indexOf(document.activeElement);
+  if (e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); setSwitch(false, true); }
   else if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus(); }
   else if (e.key === "Home" || e.key === "End"){ e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
-  else if (e.key === "Tab") setMore(false);
+  else if (e.key === "Tab") setSwitch(false);
 });
-document.addEventListener("click", function(e){ if (!$("moreMenu").hidden && !$("moreBtn").contains(e.target)) setMore(false); });
+document.addEventListener("click", function(e){ if (!$("switchMenu").hidden && !$("switchBtn").contains(e.target)) setSwitch(false); });
 document.addEventListener("keydown", function(e){ if (e.key === "/" && H && !$("app").hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){ e.preventDefault(); jumpToSearch(); } });
 
 /* Notes */
@@ -2185,6 +2445,7 @@ function boot(res){
   if (res && typeof res.todoSync === "boolean"){ TODO = res.todoSync; $("todoSync").checked = TODO; }
   if (res && res.version) $("appVersion").textContent = "Version " + res.version;
   $("switchRow").hidden = lib.length < 2;
+  $("switchBtn").hidden = !!KIT || !native || lib.length < 2;
   if (lib.length > 1){ $("switchSel").innerHTML = '<option value="">Choose…</option>' + lib.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.title || x.id) + "</option>"; }).join(""); }
   if (res && res.source){
     var obj; try { obj = parse(res.source); } catch(e){ showWelcome(); return; }
