@@ -200,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     let reminders = Reminders()
     let todo = TodoSync()
     let background = BackgroundAgent()
+    let claude = ClaudeExtension()
     var window: NSWindow!
     var web: WKWebView!
     var ready = false
@@ -491,6 +492,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             updater.check(userInitiated: true); reply(["ok": true])
         case "setAutoUpdate":
             updater.auto = payload["on"] as? Bool ?? true; reply(["enabled": updater.auto])
+        case "claude":
+            reply(claude.status(version: updater.current))
+        case "addToClaude":
+            reply(["opened": claude.add()])
+        case "hideClaudeTip":
+            claude.hidden = str("key"); reply(["ok": true])
         case "reminders":
             // Everything to remind about from now on, worked out by the page (core.js reminders). It replaces what was scheduled.
             let items = payload["items"] as? [[String: Any]] ?? []
@@ -1064,6 +1071,46 @@ final class TodoSync {
         save("seen", handover, seen)
         save("written", handover, plan["written"] as? [String: Any] ?? [:])
         done(true)
+    }
+}
+
+// MARK: Claude Desktop
+// The app carries Handover.mcpb, the Claude Desktop extension built from the same release, so it can
+// offer to add it (or bring it up to date) without a trip to the website.
+
+final class ClaudeExtension {
+    let defaults = UserDefaults.standard
+    static let download = URL(string: "https://github.com/incrhst/handover/releases/latest/download/Handover.mcpb")!
+    var app: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop") }
+    var bundled: URL? { Bundle.main.url(forResource: "Handover", withExtension: "mcpb") }
+    /// Which tip the person dismissed: "add", or "update-<version>" so a later version can ask again.
+    var hidden: String {
+        get { defaults.string(forKey: "claudeTipHidden") ?? "" }
+        set { defaults.set(newValue, forKey: "claudeTipHidden") }
+    }
+    /// The version Claude Desktop has installed, from the folder it unpacks the extension into.
+    /// That folder is Claude's own layout, not a documented API: if it moves, the worst case is that the tip shows again.
+    var installed: String? {
+        let manifest = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Claude/Claude Extensions/local.mcpb.incrementic.handover/manifest.json")
+        guard let d = try? Data(contentsOf: manifest), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return o["version"] as? String ?? "0"
+    }
+    func status(version: String) -> [String: Any] {
+        var r: [String: Any] = ["app": app != nil, "version": version, "hidden": hidden]
+        if let v = installed { r["installed"] = v; r["outdated"] = v.compare(version, options: .numeric) == .orderedAscending }
+        return r
+    }
+    /// Opens the bundled extension in Claude Desktop, which asks the person to install it.
+    /// Without Claude or a bundled copy (a build made without it), it downloads the latest release's instead.
+    func add() -> Bool {
+        guard let app = app, let src = bundled else { NSWorkspace.shared.open(Self.download); return false }
+        // Hand Claude a copy, so nothing it does to the file touches the signed app.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("Handover.mcpb")
+        try? FileManager.default.removeItem(at: copy)
+        let file = (try? FileManager.default.copyItem(at: src, to: copy)) != nil ? copy : src
+        NSWorkspace.shared.open([file], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        return true
     }
 }
 

@@ -80,6 +80,12 @@ button{font:inherit}
 .sidelink .cnt{margin-left:auto;font-size:12px;font-weight:650;color:var(--ink-3)}
 .sidelink .cnt.bad{color:var(--red)}
 .side-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+/* A small, dismissible offer at the foot of the sidebar (adding Handover to Claude Desktop) */
+.tip-card{position:relative;margin:0 0 8px;padding:11px 12px 12px;border-radius:10px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.tip-card b{display:block;font-size:13.5px;padding-right:24px}
+.tip-card p{margin:2px 0 10px;font-size:12.5px;line-height:1.4;color:var(--ink-3)}
+.tip-card .btn{width:100%;justify-content:center;min-height:32px;font-size:13px}
+.tip-card .tip-x{position:absolute;top:5px;right:5px;width:28px;height:28px}
 .content{min-width:0}
 .view{padding-top:24px;padding-bottom:40px}
 #v-overview{padding-top:0}
@@ -571,6 +577,12 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
       </div>
       <nav class="sidenav" id="sidenav" aria-label="Sections"></nav>
       <div class="side-foot">
+        <div class="tip-card" id="claudeTip" hidden>
+          <button class="iconbtn tip-x" type="button" data-cmd="hideClaudeTip" aria-label="Not now" title="Not now"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <b id="claudeTipTitle">Ask Claude about this handover</b>
+          <p id="claudeTipText">What's due, where something is written, what's missing.</p>
+          <button class="btn primary" type="button" data-cmd="addToClaude" id="claudeTipBtn">Add to Claude</button>
+        </div>
         <button class="sidelink" type="button" data-cmd="share" id="shareBtn" aria-haspopup="dialog"><span class="ico" data-icon="share"></span>Share and export…</button>
         <button class="sidelink" type="button" data-cmd="report" id="reportBtn" hidden><span class="ico" data-icon="report"></span><span id="reportBtnLabel">Report…</span></button>
         <button class="sidelink" type="button" data-go-view="settings"><span class="ico" data-icon="settings"></span>Settings</button>
@@ -662,7 +674,8 @@ details.small[open] > summary{border-bottom:1px solid var(--line);margin-bottom:
           </div>
           <p class="native-only" style="margin:.2rem 0 .8rem">Choose a folder in iCloud Drive, Google Drive or Dropbox to back it up automatically. A dated copy is also kept every night.</p>
           <p class="native-only" style="margin:.2rem 0 .8rem">To work on a handover together, share that folder with the other people, two or three of you in all, and have each of them choose it here too. Changes made on one Mac show up on the others within seconds of the cloud service copying them across, and changes made at the same time are combined. Each person keeps their own ticks and notes. Everyone who can open the folder sees every handover in it, so keep handovers for different people in different folders.</p>
-          <p class="native-only" style="margin:.2rem 0 .8rem"><b>Use it with Claude.</b> To ask Claude what's due, where something is written or what's missing, download <a href="https://github.com/incrhst/handover/releases/latest/download/Handover.mcpb">Handover.mcpb</a> and double-click it to add it to Claude Desktop. Leave its Data folder empty so it uses this folder. Claude's changes show here as AI drafts, and ticking things off stays with you. <a href="https://github.com/incrhst/handover#use-it-with-claude-mcp">Claude Code and other setups</a></p>
+          <p class="native-only" id="claudeSet" style="margin:.2rem 0 .8rem"><b>Use it with Claude.</b> <span id="claudeSetText">To ask Claude what's due, where something is written or what's missing, download <a href="https://github.com/incrhst/handover/releases/latest/download/Handover.mcpb">Handover.mcpb</a> and double-click it to add it to Claude Desktop. Leave its Data folder empty so it uses this folder.</span> Claude's changes show here as AI drafts, and ticking things off stays with you. <a href="https://github.com/incrhst/handover#use-it-with-claude-mcp">Claude Code and other setups</a></p>
+          <div class="row native-only" id="claudeSetRow" hidden><button class="btn" type="button" data-cmd="addToClaude" id="claudeSetBtn">Add to Claude</button></div>
           <div class="row native-only"><label class="switch"><input type="checkbox" id="loginItem"> Open at login, so the daily sheet is always written</label></div>
           <div class="row native-only"><label class="switch"><input type="checkbox" id="remindMorning" checked> Remind me each morning of what's to do</label></div>
           <div class="row native-only"><label class="switch"><input type="checkbox" id="remindJobs" checked> Remind me when a job with a time is due</label></div>
@@ -2249,7 +2262,7 @@ function sheet(date){
 }
 function slugDate(){ return TODAY; }
 function command(c){
-  if (!H && ["open","sample","settings","reveal","chooseFolder","checkUpdates","notificationSettings","remindersSettings","testReminder"].indexOf(c) < 0) return;
+  if (!H && ["open","sample","settings","reveal","chooseFolder","checkUpdates","addToClaude","hideClaudeTip","notificationSettings","remindersSettings","testReminder"].indexOf(c) < 0) return;
   if (KIT && ["share","exportToday","exportProgress","calendar","print","find","ask","resetProgress"].indexOf(c) < 0) return;
   switch (c){
     case "open": return openFile();
@@ -2269,6 +2282,8 @@ function command(c){
     case "ask": return jumpToSearch();
     case "reveal": return call("reveal");
     case "checkUpdates": return call("checkUpdates");
+    case "addToClaude": return call("addToClaude").then(function(r){ toast(r && r.opened ? "Claude Desktop will ask you to install it" : "Downloading Handover.mcpb"); });
+    case "hideClaudeTip": return call("hideClaudeTip", {key: claudeKey(CLAUDE)}).then(refreshClaude);
     case "notificationSettings": return call("notificationSettings");
     case "testReminder": return call("testReminder").then(function(r){
       var st = r && r.status;
@@ -2484,7 +2499,27 @@ function showLibrary(lib){
   $("switchBtn").hidden = !!KIT || !native || lib.length < 2;
   if (lib.length > 1){ $("switchSel").innerHTML = '<option value="">Choose…</option>' + lib.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.title || x.id) + "</option>"; }).join(""); }
 }
+/* Claude Desktop: offer to add the extension the app carries, or to bring an older one up to date.
+   The sidebar tip shows once per offer until it's taken or dismissed; Settings always says where things stand. */
+var CLAUDE = null;
+function claudeKey(c){ return !c || !c.app ? "" : !c.installed ? "add" : c.outdated ? "update-" + c.version : ""; }
+function showClaude(c){
+  if (c) CLAUDE = c; c = CLAUDE; if (!c) return;
+  var key = claudeKey(c), upd = key.indexOf("update") === 0;
+  $("claudeTip").hidden = !!KIT || !key || c.hidden === key;
+  $("claudeTipTitle").textContent = upd ? "Update Claude's extension" : "Ask Claude about this";
+  $("claudeTipText").textContent = upd ? "Claude has " + c.installed + ". This app comes with " + c.version + "." : "What's due, where something is written, what's missing.";
+  $("claudeTipBtn").textContent = $("claudeSetBtn").textContent = upd ? "Update in Claude" : "Add to Claude";
+  $("claudeSetRow").hidden = !key;
+  if (!c.app) return;
+  $("claudeSetText").textContent = upd ? "Claude Desktop has version " + c.installed + " of the Handover extension. Update it to match this app."
+    : key ? "Add Handover to Claude Desktop to ask what's due, where something is written or what's missing. Leave its Data folder empty so it uses this folder."
+    : "Handover is added to Claude Desktop. Ask it what's due, where something is written or what's missing. Leave its Data folder empty so it uses this folder.";
+}
+function refreshClaude(){ if (native) call("claude").then(showClaude); }
+window.addEventListener("focus", refreshClaude);
 function boot(res){
+  refreshClaude();
   if (res && res.library) showLibrary(res.library);
   if (res && res.dataFolder) $("dataFolder").textContent = res.dataFolder;
   if (res && typeof res.loginItem === "boolean") $("loginItem").checked = res.loginItem;
